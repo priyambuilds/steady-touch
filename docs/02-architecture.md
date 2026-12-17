@@ -16,6 +16,10 @@ The backend runs entirely on the handset. A network service would expose input t
 
 Use Kotlin with a native Android View hierarchy. Real key buttons expose accessible labels and actions. Reuse the exact same row geometry for calibration and the IME. Avoid two renderers with different insets, font metrics and touch semantics. Use no AccessibilityService or screen overlay. The IME owns only its own window. The activity can run before enablement. Keep the activity and service in one process.
 
+## Text recovery
+
+OfflineWords loads a local frequency list and builds prefix and double-letter indexes on a worker. Decoder groups taps by physical position before word ranking. WordBuffer bounds the active IME composition to two tokens. Space checks the final token. Explicit word and phrase replacements use the owned composition and expose one Undo. Invalidate on changed selection or lost ownership. The practice pad has its own temporary before and after buffers.
+
 ## Responsibilities
 
 - engine has no Android imports. Input is a normalized point, raw key, duration, interval, overlap state, profile and preferences. Output is a decision. No storage, clock calls, sensor registration or UI in scoring.

@@ -2,18 +2,47 @@
 
 ## Two-minute target
 
-Budget approximately 60–80 seconds for shuffled highlights, 20–30 seconds for deliberate doubles and the remainder for a review. Use up to two alphabet passes and eight extra targets. The user's own speed takes priority. Show progress, skip or finish early, and preserve a previous profile on cancellation. Evaluate elapsed time on participants. A time limit cannot guarantee useful evidence.
+The optional lesson uses 19 intended contacts across meet, coffee, book and smile. Hold the target until a non-overlapping contact lands within 0.7 key pitches. Ignore repeats of the prior key when a different key is requested. Require at least 110 ms between down events for same-key doubles. Advance only when the word is complete. Keep the old profile until Save. These thresholds and the two-minute target still need human testing. Without a measured repeat window the starter uses 105 ms.
+
+## Offline text recovery
+
+On Space, check lowercase out-of-dictionary words for adjacent substitutions, swapped letters, missing doubles and extra repeats. Use frequency and the margin over the next option to decide whether to correct. Word Undo restores the prior spelling.
+
+PhraseRescue aligns two lower-case tokens with a short list of common phrases. Dynamic programming lets multiple contacts map to one key and discounts neighboring QWERTY hits and missed doubles. An internal period can act as a stray tap. Reject distant pairs and exact known phrases. Show the best remaining match as an explicit choice. No automatic phrase replacement. The practice pad can compare both raw and filtered taps. The IME uses only its own current composition, so results can differ. It groups consecutive tokens in pairs, not a rolling sentence window. A word correction, unsupported character, cursor change or editor reset may break the pair.
+
+## Spatial fitting
 
 Collect intended target plus initial, release and trajectory coordinates normalized by key pitch. Exclude distant mistakes from fitting and count rejections. Keep geometry consistent. Learn the pooled median displacement. Estimate key-specific residuals with n/(n+lambda) shrinkage toward the shared estimate. Two examples per key do not support separate covariance estimation. If there are too few usable labels or wildly scattered observations, abstain. Protect core hits, row edges, controls, unrelated keys and ambiguous ties.
 
-Use shared spread initially. Minimizing squared distance to shifted centers is equal to ranking by isotropic Gaussian log likelihood with equal priors. Margin equals runner-up distance squared minus best distance squared. Require a plausible absolute distance too. This score is not a calibrated probability. Use an independent held-out set to tune strength, margin and shrinkage.
+Each candidate representation is scored against leave-one-out pooled centers. Calibration uses a shared diagonal Gaussian with regularized variance per axis. Rank by w dx² + dy²/w where w = sqrt((vy + .04)/(vx + .04)), limited to 0.7–1.4. Older profiles use w=1 until recalibration. Precomputed neighboring candidates avoid filtering and sorting all centers on every tap. Margin equals runner-up distance squared minus best distance squared. Require a plausible absolute distance too. This score is not a calibrated probability. Use an independent held-out set to tune strength, margin and shrinkage.
+
+## Cross-key contacts and mixed spelling errors
+
+Track the last accepted release and the most recent release separately. At default strength with low motion, two contacts on different letters can share one output when the gap is at most 95 ms, the releases are within 0.38 pitch and the second press lasts at most 170 ms with little sliding. A burst can continue within 0.59 pitch and 125 ms, bounded by 10 contacts and 1.65 seconds from the anchor. Do not walk the anchor across the keyboard. Key center to adjacent key center is roughly one pitch. Offer Restore for the last suppression. Vibration follows acceptance.
+
+For same-key contacts, use a prefix index to check if a common double can follow this prefix. For example, me can become mee. Protect such doubles from the extended pair rule. With an unlikely double and close locations the first gap may reach 155 ms. This can affect unfamiliar names or acronyms. Learned caution, weaker strength, high motion, overlap, invalid or missing data reduce intervention. A cross-key Restore is per-key feedback and does not encode the preceding key.
+
+A separate beam search keeps up to 48 plausible dictionary prefixes per tap. Consider literal and neighboring keys, extra contacts and missing double letters. Re-rank complete words using word frequency. Offer a single explicit suggestion for eligible unknown 4–16 letter inputs. This search is independent of the small phrase list and never auto-applies its result. Profile latency and memory on low-end devices before release. Both touch grouping and spelling use engineering heuristics.
 
 ## Repeat decision
 
-Compare consecutive distinct contacts of the same unmodified raw letter using up-to-down gap, displacement in key units, contact duration and overlap. Protect intentional doubles using a fraction of a lower quantile of intentional gaps. Do not convert a suppressed tap into the next time anchor. Skip suppression after spatial edits and for negative gaps. Conflicting evidence, missing calibration or overlapping timing means keep. A restored letter is strong evidence against intervention. Lack of Undo supplies no reliable label.
+Compare consecutive distinct contacts of the same unmodified raw letter using up-to-down gap, displacement in key units, contact duration and overlap. Protect intentional doubles using a fraction of a lower quantile of intentional gaps. Do not convert a suppressed tap into the next time anchor. Skip negative gaps. A spatial replacement can anchor a burst. Conflicting evidence or overlapping timing means keep. A restored letter is strong evidence against intervention. Lack of Undo supplies no reliable label.
 
 Future training requires participant-confirmed accidental contacts as well as intentional repeats. Split by participant and session, hold out a final test set, standardize features using training data only, compare regularized logistic regression to a timer and report false suppression. Do not ship invented model weights. A character prior must win separately on names and Romanized Hinglish. Keep the dictionary-free mode.
 
+## Continuous adaptation
+
+The calibrated model is immutable. Version 2 adds a separate per-key shift, margin penalty and repeat multiplier. This is online supervised adaptation. A model choice by itself never trains the next choice.
+
+- Confirm on a replacement moves the proposed key center 9% toward the labeled point and decays the source key penalty by 25%. Undo updates the raw key instead and raises its evidence requirement by 0.34 up to 0.65. Displacements are clipped to 0.12 pitch relative to calibration.
+- Restore shrinks the source letter’s repeat window to protect that gap even at maximum assistance. Confirm on a suppressed repeat recovers 10% of the distance back to the original calibrated multiplier. A zero window cannot train on automatic suppression again without a reset.
+- Confirm, Undo and Restore require an active pending action in the same editor at the expected selection. A new key, hidden window, changed selection or failed host edit cannot supply a positive label. Undo clears the decision history and assistance continues on the next tap.
+- Test feedback count, restart persistence, reset without losing calibration and handling of off-distribution samples. Values are heuristic engineering choices pending participant evidence. Sparse observations may overprotect a key.
+
 ## Experimental motion
 
-Accelerometer and gyroscope observe phone translation and rotation. A phone on a table can report zero movement while fingers shake. Vehicle vibration can cause false positives. Estimate rhythmic device movement only during explicit practice. Track actual timestamps, sample gaps, sensor availability, orientation and missing data. Compare touch-only vs touch plus motion on identical participants and sessions before using it to alter input. Never turn a spectral peak into a diagnosis or assume an individual's tremor frequency from a condition. [Sensor definitions](https://developer.android.com/develop/sensors-and-location/sensors/sensors_motion).
+Accelerometer and gyroscope observe phone translation and rotation. A phone on a table can report zero movement while fingers shake. Vehicle vibration can cause false positives. The eight-second frequency experiment remains separate from prediction. An opt-in motion guard uses short-lived energy estimates in eligible typing sessions and practice replay. Track actual timestamps, sample gaps, sensor availability, orientation and missing data. Compare touch-only vs touch plus motion on identical participants and sessions before considering default activation. Never turn a spectral peak into a diagnosis or assume an individual's tremor frequency from a condition. [Sensor definitions](https://developer.android.com/develop/sensors-and-location/sensors/sensors_motion).
+
+LiveMotion maintains up to 400 ms of recent samples per sensor at a requested 50 Hz. At least six observations spanning 160 ms are required. Reject samples older than 120 ms and clear windows after gaps above 120 ms. Use vector RMS after removing mean acceleration, and raw vector RMS for angular rate. Scale acceleration from 0.55–3 m/s² and gyro from 0.18–1 rad/s to [0,1]. Take the larger available value. Missing evidence falls back to the touch model.
+
+A risk r increases the spatial margin by 0.6r and shrinks the repeat window by (1−r). At r ≥ 0.8 keep the input and break the repeat chain. No sensor measurement independently proposes a letter. These limits are experimental. The replay screen holds temporary scalar scores alongside fictional practice taps and reports coverage.

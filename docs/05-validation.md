@@ -13,3 +13,13 @@ Install the debug APK and open setup. Enable and select only on the test AVD. Ex
 3. Counterbalance live tests against the person's standard keyboard, record settings and posture and alternate comparable phrases. Count backspaces per 100 characters, time, accuracy and preference. Report per-user denominators, no events as unavailable, and never add separate error reductions.
 4. Report confirmed bounces caught and deliberate repeats lost separately. Disable harmful settings. For speed measure warm p50/p95/p99 in release with sample count. Target p95 below 10 ms for decoding alone. Measure end-to-end latency separately.
 5. Block broad distribution on unresolved destructive editing, sensitive leakage, inaccessible controls or unsupported efficacy claims. Test host apps, rotation, keyboard resizing, device restart and TalkBack. Publish actual counts and known limits.
+
+## Adaptive regression
+
+Run python3 scripts/adaptive_check.py with the dedicated synthetic left-bias fixture and both new settings off, zero feedback count, portrait 1080 × 2400 gesture navigation, gyro at rest. The test selects SteadyTouch, checks the host field and sensor service, changes virtual rotation, confirms and undoes boundary corrections, and verifies behavior after process restart. Its cleanup resets synthetic feedback and the gyro. Follow with python3 scripts/emulator_check.py for baseline behavior. Never use either on a personal device.
+
+For live validation, counterbalance motion off and on under the same grip, confirm ground truth separately, compare lost intended doubles as well as rescued taps, and report missing sensor coverage. Compare a fresh calibrated profile with an adapted copy on unseen phrases. Check that unacknowledged interventions never update the model. Measure benefit after restart and after forgetting feedback.
+
+## Two-word regression
+
+Use the synthetic fixture in PhraseTest in both Try the keyboard and Typing check. Verify a suggestion appears, the input stays unchanged until selected and Undo restores the filtered output. Also test cursor movement, another field and a clean phrase. With coffee highlighted, repeat C three times. Only C should complete and O should remain highlighted. Use held-out prompts and measure the fraction of mistaken suggestions, deliberate doubles lost and successful fixes per attempt. Keep evaluation examples separate from phrases used to build the list.

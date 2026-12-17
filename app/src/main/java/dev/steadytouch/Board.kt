@@ -18,6 +18,7 @@ class Board(ctx: Context, private val practice: Boolean = false,
     var target: Char? = null
         set(value) { field = value; paintKeys() }
     var literal = false
+    var ignored = false
     init {
         orientation = VERTICAL
         setBackgroundColor(Color.parseColor("#E1E6F0"))
@@ -120,11 +121,12 @@ class Board(ctx: Context, private val practice: Boolean = false,
                 val end = point(i)
                 val key = keys[hit(end)] ?: return true
                 if (!practice && !literal && context.flag("dwell") && e.eventTime-f.down<200 && key.first() in centers) return true
-                if(context.flag("haptic",true)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                ignored=false
                 val data = if (key.length==1 && key.first() in centers)
                     Tap(key.first(), f.down, e.eventTime, listOf(f.start,end,(f.sum+end)*(1.0/(f.count+1))), f.multi)
                 else null
                 activate(key,data)
+                if(!ignored && context.flag("haptic",true)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             }
         }
         return true

@@ -7,9 +7,15 @@ Protect the text people type, authentication codes, identifiers and behavioral p
 | Password, visible or web password, numeric, phone, date, unknown | Literal only. Disable prediction, recovery content, sampling and learning. |
 | Code hints, no personalized learning, sensitive identifiers, email, URI | Same conservative bypass. Inspect metadata locally. |
 | Generic text field secretly containing OTP | Cannot be reliably recognized. Offer persistent private mode and keep digits literal everywhere. |
-| Ordinary letters | Only use aggregate calibration. No persistent editor-derived history or cloud call. |
+| Ordinary letters | Use calibration and opted-in aggregate feedback. Motion samples stay in RAM only during eligible opt-in sessions. No persistent event history or cloud call. |
 | Dedicated training | Store only statistical profile. Clear temporary samples on exit. |
 
 Treat [EditorInfo](https://developer.android.com/reference/android/view/inputmethod/EditorInfo) as advisory. [Autofill OTP hints](https://developer.android.com/reference/kotlin/androidx/autofill/HintConstants) may never reach the IME. Never request SMS access, clipboard monitoring or screen inspection to guess secrets.
 
 Encrypt profile statistics using a fresh random IV per AES-GCM write and a non-exportable [Keystore](https://developer.android.com/privacy-and-security/keystore) key. Use app-private storage with backup disabled and no data transfer. Keep raw coordinates, sensor traces, debug text and pending recoveries out of persisted state. Check the merged manifest and any added SDK. Test tamper, key loss, uninstall and profile reset. Reset must immediately disable any cached profile. Provide a persistent private override and a visible status for automatic bypass.
+
+The encrypted profile codec accepts v1 and v2. V2 is fixed length and contains per-key aggregate shifts, caution and repeat scaling, an update count and axis weighting. These statistics are sensitive. No editor content, event sequence, raw sensor sample or timestamp goes into the profile. The worker writes full snapshots serially. Forget feedback restores baseline statistics. Delete profile removes the encrypted file and Keystore entry. Turning off feedback leaves saved adjustments dormant. Private and recognized sensitive fields bypass both learning and live sensor registration.
+
+## Offline text handling
+
+For eligible typing the IME keeps at most two composing tokens of 20 letters or periods each and one separator, plus transient recovery text. It never reads surrounding editor text to recover a phrase. Cursor changes and loss of composition cancel the offer. Private and sensitive fields bypass these features. Phrase choices are never learned. Practice uses temporary text for comparison and may report aggregate timing and counts through the debug activity dump. Keep practice examples fictional.
