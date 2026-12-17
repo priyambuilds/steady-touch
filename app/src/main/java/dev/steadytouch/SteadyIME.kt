@@ -40,11 +40,16 @@ class SteadyIME : InputMethodService() {
         val root = stack()
         root.setBackgroundColor(android.graphics.Color.parseColor("#E1E6F0"))
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            root.setOnApplyWindowInsetsListener { v, insets ->
-                val nav = insets.getInsets(WindowInsets.Type.navigationBars())
-                v.setPadding(nav.left,0,nav.right,nav.bottom)
+            fun updatePadding(insets: WindowInsets?) {
+                val nav = insets?.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+                root.setPadding(nav?.left ?: 0,0,nav?.right ?: 0,maxOf(dp(26),nav?.bottom ?: 0))
+            }
+            updatePadding(window.window?.decorView?.rootWindowInsets)
+            root.setOnApplyWindowInsetsListener { _, insets ->
+                updatePadding(insets)
                 insets
             }
+            root.post { updatePadding(root.rootWindowInsets) }
         }
         val controls = stack(true)
         controls.pad(4,2)

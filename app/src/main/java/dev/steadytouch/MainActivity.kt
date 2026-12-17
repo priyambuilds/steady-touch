@@ -85,6 +85,7 @@ class MainActivity : Activity() {
             "Aim offset  %+.0f%% horizontally, %+.0f%% vertically. ".format(p.bias.x*100,p.bias.y*100) +
             if(p.window>0) "Repeat guard ready." else "Repeat guard needs more practice.",16,"#E4E9FF"),top=7)
         hero.put(action(if(p==null)"Start calibration" else "Recalibrate") { calibrate() },top=18)
+        if(p!=null) hero.put(action("View touch map") { touchMap(p) },top=8)
         val setup=card()
         setup.put(label("Use in other apps",20,ink,true))
         setup.put(label("Android will ask you to allow this keyboard. SteadyTouch keeps your typing off the network.",15,dim),top=6)
@@ -98,6 +99,42 @@ class MainActivity : Activity() {
         body.put(action("Assistance & privacy") { settings() },top=10)
         body.put(action("Compare typing errors") { replay() },top=10)
         body.put(action("Measure phone motion") { movement() },top=10)
+    }
+
+    private fun touchMap(p: Profile) {
+        page("Your touch map","Each line shows the shift from a key’s center to your learned aim. These are learned averages, never a history of your typing.")
+        val c = card()
+        c.put(object: View(this) {
+            private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(canvas: Canvas) {
+                val w=width/10f
+                val h=height/3f
+                for((key,point) in centers) {
+                    val x=point.x.toFloat()*w
+                    val y=point.y.toFloat()*h
+                    val off=p.offsets[key] ?: p.bias
+                    val tx=x+off.x.toFloat()*w
+                    val ty=y+off.y.toFloat()*h
+                    paint.color=Color.parseColor("#EEF1FC")
+                    canvas.drawRoundRect(x-w*.46f,y-h*.47f,x+w*.46f,y+h*.47f,10f,10f,paint)
+                    paint.color=Color.parseColor(ink)
+                    paint.textSize=w*.48f
+                    paint.textAlign=Paint.Align.CENTER
+                    canvas.drawText(key.uppercase(),x,y-h*.21f,paint)
+                    paint.strokeWidth=dp(2).toFloat()
+                    paint.color=Color.parseColor(dim)
+                    canvas.drawCircle(x,y,w*.07f,paint)
+                    paint.color=Color.parseColor(blue)
+                    canvas.drawLine(x,y,tx,ty,paint)
+                    canvas.drawCircle(tx,ty,w*.1f,paint)
+                }
+            }
+        },190)
+        val mode=listOf("First contact","Finger lift","Average position")[p.mode]
+        c.put(label("Touch position   ·   $mode",17,ink,true),top=12)
+        c.put(label("Shared offset  %+.0f%% across, %+.0f%% down".format(p.bias.x*100,p.bias.y*100),16,dim),top=10)
+        c.put(label(if(p.window>0) "Repeat timing base   ·   ${p.window} ms" else "Repeat protection needs three deliberate pairs.",16,dim),top=8)
+        body.put(action("Compare typing errors",true) { replay() },top=16)
     }
 
     private fun settings() {
@@ -166,7 +203,7 @@ class MainActivity : Activity() {
         var first: Tap? = null
         val start=SystemClock.elapsedRealtime()
         val count=label("",15,blue,true)
-        val target=label("",44,ink,true).apply { gravity=Gravity.CENTER }
+        val target=label("",44,ink,true).apply { gravity=Gravity.CENTER; accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val progress = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=65 }
         body.put(count,top=20); body.put(progress,12,top=8); body.put(target)
         val save=action("Finish early",true) {}
