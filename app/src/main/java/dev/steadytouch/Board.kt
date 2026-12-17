@@ -10,13 +10,17 @@ class Board(ctx: Context, private val practice: Boolean = false,
     private val keys = mutableMapOf<Button,String>()
     private val fingers = mutableMapOf<Int,Finger>()
     private data class Finger(val start: Point, val down: Long, var sum: Point = start,
-                              var count: Int = 1, var multi: Boolean = false)
+                              var count: Int = 1, var multi: Boolean = false,val path:PathFeatures=PathFeatures(start,down))
     private var upper = false
     private var symbols = false
     private var more = false
     private val keyHeight = ctx.dp(if(resources.configuration.screenHeightDp < 480) 40 else if(ctx.flag("large")) 69 else 56)
     var target: Char? = null
         set(value) { field = value; paintKeys() }
+    var posture:()->Int={0}
+    var capturePath=false
+    private val path=mutableListOf<Point>()
+    fun practicePath()=path.toList()
     var literal = false
     var ignored = false
     init {
@@ -104,26 +108,43 @@ class Board(ctx: Context, private val practice: Boolean = false,
         val i = e.actionIndex
         val id = e.getPointerId(i)
         keys.keys.forEach { it.alpha=1f }
+        fun collect(j:Int) {
+            val finger=fingers[e.getPointerId(j)] ?: return
+            fun record(p:Point,time:Long,pressure:Float,size:Float) {
+                if(capturePath) {
+                    if(path.size>=96) path.removeAt(1)
+                    path+=p
+                }
+                finger.sum+=p; finger.count++
+                finger.path.add(p,time,pressure.toDouble(),size.toDouble())
+            }
+            for(h in 0 until e.historySize) record(
+                Point(e.getHistoricalX(j,h)*10.0/width,e.getHistoricalY(j,h).toDouble()/keyHeight),
+                e.getHistoricalEventTime(h),e.getHistoricalPressure(j,h),e.getHistoricalSize(j,h))
+            record(point(j),e.eventTime,e.getPressure(j),e.getSize(j))
+        }
         when(e.actionMasked) {
             MotionEvent.ACTION_CANCEL -> fingers.clear()
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if(e.actionMasked==MotionEvent.ACTION_DOWN) fingers.clear()
+                if(capturePath) { path.clear(); path+=point(i) }
                 fingers[id] = Finger(point(i),e.eventTime)
                 if(fingers.size>1) fingers.values.forEach { it.multi=true }
                 hit(point(i))?.alpha=.55f
             }
             MotionEvent.ACTION_MOVE -> for(j in 0 until e.pointerCount) {
-                fingers[e.getPointerId(j)]?.apply { sum += point(j); count++ }
+                collect(j)
                 hit(point(j))?.alpha=.55f
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                collect(i)
                 val f = fingers.remove(id) ?: return true
                 val end = point(i)
                 val key = keys[hit(end)] ?: return true
                 if (!practice && !literal && context.flag("dwell") && e.eventTime-f.down<200 && key.first() in centers) return true
                 ignored=false
                 val data = if (key.length==1 && key.first() in centers)
-                    Tap(key.first(), f.down, e.eventTime, listOf(f.start,end,(f.sum+end)*(1.0/(f.count+1))), f.multi)
+                    Tap(key.first(), f.down, e.eventTime, listOf(f.start,end,f.sum*(1.0/f.count)), f.multi,f.path.result(),posture())
                 else null
                 activate(key,data)
                 if(!ignored && context.flag("haptic",true)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)

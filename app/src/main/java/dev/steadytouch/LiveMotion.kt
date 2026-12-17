@@ -11,10 +11,23 @@ class LiveMotion(ctx: Context) : SensorEventListener {
     private val gyro = MotionWindow()
     private var active = false
 
+    private var x=0.0
+    private var z=0.0
+    private var samples=0
+    private var last=0L
+    // Orientation is a weak grip proxy, never an assertion about the user's hand.
+    fun posture():Int=when {
+        !active || samples<8 || SystemClock.elapsedRealtimeNanos()-last !in 0..150_000_000L -> 0
+        z>8.9 -> 1
+        x < -2.2 -> 2
+        x > 2.2 -> 3
+        else -> 4
+    }
     fun enable(allowed: Boolean) {
         if (!allowed) {
             if (active) manager.unregisterListener(this)
             active = false
+            x=0.0; z=0.0; samples=0
             accel.clear()
             gyro.clear()
         } else if (!active) {
@@ -36,6 +49,11 @@ class LiveMotion(ctx: Context) : SensorEventListener {
     override fun onSensorChanged(e: SensorEvent) {
         if (!active) return
         val window = if (e.sensor.type == Sensor.TYPE_GYROSCOPE) gyro else accel
+        if(window===accel) {
+            val weight=if(samples==0) 1.0 else .12
+            x+=weight*(e.values[0]-x); z+=weight*(e.values[2]-z)
+            samples++; last=e.timestamp
+        }
         window.add(e.timestamp,e.values[0].toDouble(),e.values[1].toDouble(),e.values[2].toDouble())
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

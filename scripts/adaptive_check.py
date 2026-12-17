@@ -26,7 +26,11 @@ def settings():
     launch()
     has("Personalized for you")
     for label in ("Settings & privacy","Advanced options"):
-        node=next(n for n in tree().iter() if n.get("text")==label)
+        for attempt in range(4):
+            node=next((n for n in tree().iter() if n.get("text")==label),None)
+            if node is not None: break
+            if attempt==1: shell("input swipe 500 1820 500 1250 430")
+        assert node is not None,label
         x,y,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
         shell(f"input tap {(x+r)//2} {(y+b)//2}")
     sleep(.5)

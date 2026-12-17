@@ -1,0 +1,70 @@
+{
+  "seed": 317,
+  "source": "synthetic",
+  "sessions": [
+    64,
+    16,
+    16
+  ],
+  "samples": [
+    1536,
+    384,
+    384
+  ],
+  "raw": {
+    "cer": 39.37,
+    "by_condition": {
+      "clean": 2.19,
+      "bounce": 71.94,
+      "drift": 10.84,
+      "mixed": 74.27
+    }
+  },
+  "logistic": {
+    "threshold": 0.785,
+    "cer": 14.52,
+    "by_condition": {
+      "clean": 3.11,
+      "bounce": 17.33,
+      "drift": 12.36,
+      "mixed": 25.92
+    },
+    "recall": 0.7716,
+    "false_removal": 0.016
+  },
+  "trees": {
+    "threshold": 0.815,
+    "cer": 12.82,
+    "by_condition": {
+      "clean": 2.93,
+      "bounce": 13.75,
+      "drift": 12.17,
+      "mixed": 23.02
+    },
+    "recall": 0.8301,
+    "false_removal": 0.016
+  },
+  "gru": {
+    "threshold": 0.705,
+    "cer": 13.3,
+    "by_condition": {
+      "clean": 3.11,
+      "bounce": 14.12,
+      "drift": 12.36,
+      "mixed": 24.18
+    },
+    "recall": 0.8287,
+    "false_removal": 0.0203
+  },
+  "gru_ctc": {
+    "cer": 14.29,
+    "by_condition": {
+      "clean": 8.04,
+      "bounce": 12.99,
+      "drift": 17.11,
+      "mixed": 19.34
+    }
+  },
+  "sha256": "6b77f3dc958dec9fe6a2b648bfa00db300759bb1f517f266a0cbbf07e418274f",
+  "trees_sha256": "451849bc20fb9c410b37ad8b19066b4ff6b25aafd598f6918ca60704d49ab35b"
+}

@@ -19,3 +19,11 @@ The encrypted profile codec accepts v1 and v2. V2 is fixed length and contains p
 ## Offline text handling
 
 For eligible typing the IME keeps at most two composing tokens of 20 letters or periods each and one separator, plus transient recovery text. It never reads surrounding editor text to recover a phrase. Cursor changes and loss of composition cancel the offer. Private and sensitive fields bypass these features. Phrase choices are never learned. Practice uses temporary text for comparison and may report aggregate timing and counts through the debug activity dump. Keep practice examples fictional.
+
+## Guided trial
+
+Test my typing is an explicit practice exercise even if system assistance is private. Only synthetic prompts belong here. Temporary contact features and inferred training pairs are held in RAM. Version 3 of the encrypted profile adds the logistic weights and variance. Older profiles use the prior. Only Apply saves these parameters. The foreground debug activity exposes aggregate per-prompt counts through dumpsys, with no input strings, coordinates or motion samples. The optional watcher exits after the seventh submission or ten minutes and has no file output. Returning Home releases the trial.
+
+## Optional phrases and language checks
+
+My quick phrases stores only deliberately saved entries, encrypted separately via the Android Keystore. Delete these entries from that screen. Clearing the touch profile does not delete them. Full-sentence checking runs on a dedicated temporary pad. IME checking uses the current short composition only, on request. The native model runs without network access. Touch replay holds capped paths in memory only for its own screen.

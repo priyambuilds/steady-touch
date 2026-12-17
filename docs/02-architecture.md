@@ -37,3 +37,7 @@ OfflineWords loads a local frequency list and builds prefix and double-letter in
 6. Unregister sensors when leaving measurement. A backgrounded setup session must never continue sampling.
 
 Reference APIs [IME](https://developer.android.com/develop/ui/views/touch-and-input/creating-input-method), [InputConnection](https://developer.android.com/reference/android/view/inputmethod/InputConnection), [MotionEvent](https://developer.android.com/reference/android/view/MotionEvent).
+
+## Sequence integration
+
+Board streams historical motion samples through PathFeatures. IntentEngine combines the direct decoder with bounded path search. A Revision is an owned suffix substitution and must expose full pre-change recovery. ContactStream feeds the same model for the natural trial. Trial evaluates before spelling, suggestions or manual intervention. CalibrationFit consumes only submitted training samples. ProfileCodec v3 remains compatible with v1 and v2. Watchers consume aggregate debug reports only.

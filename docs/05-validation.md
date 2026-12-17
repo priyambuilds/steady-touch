@@ -23,3 +23,11 @@ For live validation, counterbalance motion off and on under the same grip, confi
 ## Two-word regression
 
 Use the synthetic fixture in PhraseTest in both Try the keyboard and Typing check. Verify a suggestion appears, the input stays unchanged until selected and Undo restores the filtered output. Also test cursor movement, another field and a clean phrase. With coffee highlighted, repeat C three times. Only C should complete and O should remain highlighted. Use held-out prompts and measure the fraction of mistaken suggestions, deliberate doubles lost and successful fixes per attempt. Keep evaluation examples separate from phrases used to build the list.
+
+## Live seven-prompt test
+
+Use Test my typing, type each prompt once at normal speed, preserve errors and press Next. Disable no existing privacy protections. Leave results visible for analysis. The test compares the physical filter before suggestions or Space autocorrection. Old and current use the existing spatial profile. New uses a provisional fit on the last three checks only. Report total edits divided by target length. More grouped taps alone are not an improvement. Tiny fixed checks are susceptible to practice effects and cannot establish general efficacy. Backspace removes an observation, so avoid it during measurements.
+
+For an authorized connected device use python3 scripts/watch_trial.py SERIAL. For a separate synthetic run, open a fresh test first and run python3 scripts/trial_check.py SERIAL. This second command actually taps the phone. Do not run it during a human test. Check the printed scores as well as completion. ADB taps are synthetic and timings vary. Compare rapid and paced inputs, and keep a clean control for every burst.
+
+See [the demonstration checklist](07-demo.md) for the current home screen. Compare both an accidental burst and closely spaced intentional centers. Run the ranking examples with and without weights. Change editors while a result is pending and check stale responses are discarded. Verify shortcuts in a clean disposable profile and avoid saving examples on a personal device.

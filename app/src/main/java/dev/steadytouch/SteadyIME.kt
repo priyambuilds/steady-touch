@@ -23,7 +23,7 @@ object FieldPolicy {
 }
 
 class SteadyIME : InputMethodService() {
-    private var decoder = Decoder(null)
+    private var decoder = IntentEngine(null)
     private var base: Profile? = null
     private var suggestion: String? = null
     private val word=WordBuffer()
@@ -37,15 +37,43 @@ class SteadyIME : InputMethodService() {
     }
     private var phraseButton:Button?=null
     private var phrase:String?=null
+    private var checkTicket=0
+    private fun checkWords() {
+        if(!ownsWord || bypass || !visible || flag("private")) return
+        val text=word.text
+        val id=++checkTicket
+        val start=composingStart
+        val session=generation
+        strip?.text="Checking…"
+        strip?.isEnabled=false
+        LocalRanker.check(this,text,word.evidence()) { response ->
+            if(session==generation && id==checkTicket && ownsWord && visible && !bypass &&
+                !flag("private") && text==word.text && start==composingStart && cursor==start+text.length) {
+                status()
+                phrase=response.proposed
+                if(phrase==null) strip?.text="Kept your text"
+                else {
+                    phraseButton?.text="Use $phrase"
+                    phraseButton?.visibility=View.VISIBLE
+                    strip?.visibility=View.GONE
+                }
+            }
+        }
+    }
     private fun offerPhrase() {
         if(!ownsWord || bypass || word.text.endsWith(" ")) return
-        val pair=PhraseRescue.suggest(word.text).firstOrNull()
+        val pair=Language.completion(word.text,Shortcuts.items) ?: PhraseRescue.suggest(word.text).firstOrNull()
+        if(pending==null && ' ' in word.text && word.text.substringAfterLast(' ').length>=2 &&
+            word.text.all { it==' ' || it in 'a'..'z' }) {
+            strip?.text="Check"
+            strip?.isEnabled=true
+        }
         val last=word.text.substringAfterLast(' ')
         val choice=pair ?: OfflineWords.model?.suggestion(last) ?: return
         phrase=pair ?: word.text.dropLast(last.length)+choice
         phraseButton?.text="Use $choice"
         phraseButton?.visibility=View.VISIBLE
-        strip?.visibility=if(pending==null) View.GONE else View.VISIBLE
+        strip?.visibility=if(pending==null && strip?.isEnabled!=true) View.GONE else View.VISIBLE
         confirm?.visibility=View.GONE
     }
     private fun applyPhrase() {
@@ -62,7 +90,8 @@ class SteadyIME : InputMethodService() {
         word.reset(replacement.endsWith(" "))
         decoder.clear()
         status()
-        strip?.text=if(' ' in raw) "Undo phrase" else "Undo word"
+        val saved=next.length-raw.length-1
+        strip?.text=if(next.startsWith(raw) && saved>0) "Undo · $saved taps saved" else if(' ' in raw) "Undo phrase" else "Undo word"
         strip?.isEnabled=true
     }
     private var confirm: Button? = null
@@ -98,12 +127,13 @@ class SteadyIME : InputMethodService() {
         controls.pad(4,2)
         phraseButton=action("") { applyPhrase() }.also {
             it.textSize=15f
-            controls.put(it,48,2.6f)
+            controls.put(it,54,2.65f)
         }
         strip = action("") {
-            if(suggestion!=null) chooseNeighbor()
+            if(pending==null) checkWords()
+            else if(suggestion!=null) chooseNeighbor()
             else resolve(false)
-        }.also { controls.put(it,48,2f) }
+        }.also { controls.put(it,54,2.25f) }
         confirm = action("Confirm") { resolve(true) }.also {
             it.visibility = View.GONE
             it.textSize = 14f
@@ -116,7 +146,7 @@ class SteadyIME : InputMethodService() {
             refresh()
         }.also { controls.put(it,48,1f) }
         root.put(controls)
-        board = Board(this, send = ::type).also { root.put(it) }
+        board = Board(this, send = ::type).also { it.posture={ motion.posture() }; root.put(it) }
         refresh()
         return root
     }
@@ -131,7 +161,7 @@ class SteadyIME : InputMethodService() {
         composingStart=-1
         word.reset(cursor==0)
         fieldPrivate = FieldPolicy.bypass(info)
-        if(!fieldPrivate && !flag("private")) OfflineWords.load(this)
+        if(!fieldPrivate && !flag("private")) { OfflineWords.load(this); Shortcuts.load(this) }
         refresh()
     }
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -150,7 +180,7 @@ class SteadyIME : InputMethodService() {
         val opts = options()
         val activeProfile = if (bypass) null else base?.ready() ?: starter
         val effective = if (flag("learn")) activeProfile else activeProfile?.copy(learning = Learning())
-        decoder = Decoder(effective,opts)
+        decoder = IntentEngine(effective,opts)
         motion.enable(visible && base != null && flag("motion") && opts.strength > 0 &&
             (opts.aim || opts.repeats))
         privateButton?.text = if(flag("private")) "Turn on help" else "Private"
@@ -158,6 +188,7 @@ class SteadyIME : InputMethodService() {
         status()
     }
     private fun status() {
+        checkTicket++
         phrase=null
         phraseButton?.visibility=View.GONE
         strip?.visibility=View.VISIBLE
@@ -242,8 +273,14 @@ class SteadyIME : InputMethodService() {
     }
     private fun type(value: String, tap: Tap?) {
         val ic = currentInputConnection ?: return
+        if(value=="⌫" && pending?.composition==true && suggestion==null && cursor==pending?.at &&
+            !bypass && visible) {
+            resolve(false)
+            return
+        }
         invalidateRecovery()
-        if (tap == null || bypass || cursor < 0) decoder.clear()
+        if(value=="space" && !bypass && cursor>=0) decoder.boundary()
+        else if (tap == null || bypass || cursor < 0) decoder.clear()
         if (value=="space" && ownsWord) {
             val typed=word.text
             val last=typed.substringAfterLast(' ')
@@ -259,7 +296,7 @@ class SteadyIME : InputMethodService() {
                 return
             }
         }
-        val boundary=ownsWord && value=="space" && word.text.length>=2 &&
+        val boundary=ownsWord && value=="space" && word.text.isNotEmpty() &&
             (' ' !in word.text || (!word.text.endsWith(" ") && PhraseRescue.suggest(word.text).isNotEmpty()))
         val compose = !bypass && cursor>=0 && word.eligible &&
             (boundary || (ownsWord && value==".") || (tap!=null && value.length==1 && value.first() in 'a'..'z')) && options().aim &&
@@ -282,12 +319,27 @@ class SteadyIME : InputMethodService() {
                 val risk = motion.risk()
                 val result = if (tap==null || bypass || cursor<0) null
                              else decoder.decide(tap,risk ?: 0.0,
-                                 if(compose) OfflineWords.model?.likelyDouble(word.text,tap.key) else null)
+                                 if(compose) OfflineWords.model?.likelyDouble(word.text,tap.key) else null,
+                                 if(compose && ownsWord) word.text else null,if(compose) OfflineWords.model else null)
                 board?.ignored=result is Decision.Suppress
                 if(compose) {
                     val prefix=word.text
                     if (!ownsWord) composingStart=cursor
-                    if (result is Decision.Suppress && ownsWord) {
+                    val change=decoder.revision
+                    if(change!=null && ownsWord && prefix.endsWith(change.from)) {
+                        val revised=prefix.dropLast(change.from.length)+change.to
+                        if(ic.setComposingText(revised,1)) {
+                            word.reset()
+                            revised.forEach(word::append)
+                            cursor=composingStart+revised.length
+                            pending=Recovery(prefix+raw,cursor,true)
+                            strip?.text="Grouped taps · Undo"
+                        } else {
+                            finishWord()
+                            decoder.clear()
+                            if(ic.commitText(raw,1)) cursor++
+                        }
+                    } else if (result is Decision.Suppress && ownsWord) {
                         pending=Recovery(prefix+raw,cursor,false)
                         strip?.text="Restore $raw"
                     } else {
@@ -305,7 +357,7 @@ class SteadyIME : InputMethodService() {
                                 return
                             }
                         }
-                        word.append(letter)
+                        word.append(letter,tap?.at(1))
                         if(word.eligible && ic.setComposingText(word.text,1)) {
                             ownsWord=true
                             cursor++

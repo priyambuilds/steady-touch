@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(steady)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(../.tools/llama.cpp-b5046 llama EXCLUDE_FROM_ALL)
+add_library(steady SHARED rank.cpp)
+target_link_libraries(steady PRIVATE llama android log)
+target_link_options(steady PRIVATE "-Wl,-z,max-page-size=16384")

@@ -4,6 +4,16 @@ An offline Android keyboard prototype for people who experience repeated contact
 
 [Product decisions](docs/01-product.md) · [Android and backend](docs/02-architecture.md) · [Model](docs/03-model.md) · [Privacy](docs/04-privacy.md) · [Validation](docs/05-validation.md) · [Build status](docs/06-status.md) · [Agent guide](AGENTS.md)
 
+## Experimental decoder
+
+Open Engine Lab at the bottom of the debug home screen to compare raw taps, V2 and V3.1 without enabling the keyboard. Results also include the original V3 and five single-change comparisons. Home clears the run. The system keyboard still uses V2. See the [V3 workflow](docs/09-v3-workflow.md) and [paired synthetic results](experiments/v3/paired-results.csv).
+
+## Demonstration build
+
+[Live demo guide](docs/07-demo.md) · [Local Qwen installation and native build](docs/08-local-model.md)
+
+On the home screen use Touch replay for live and slow-motion comparisons, Test my typing for the seven-sample impact report and Check a sentence for candidate ranking. The current APK bundles the ARM64 native library. Model weights are separate. Without the optional model the dictionary still works offline. Settings & privacy includes My quick phrases. Motion and explicit learning remain opt-in.
+
 ## Build
 
 Set ANDROID_HOME to an SDK with platform 35, platform-tools and build-tools 35.0.0. Use JDK 17. Open this folder as a Gradle project or run the wrapper. Gradle resolves pinned plugins and testing libraries on first use.
@@ -17,6 +27,10 @@ The debug APK is generated under app/build/outputs/apk/debug/. To open the exist
     adb -s emulator-5580 wait-for-device
     adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk
     adb -s emulator-5580 shell am start -n dev.steadytouch/.MainActivity
+
+## Test the touch filter
+
+Open **Test my typing**. Copy seven samples without correcting mistakes. Tap Next after each one and See results at the end. The first four fit a temporary profile. Only the last three count toward the comparison. Fewer edits is better. The old filter uses the same taps as the updated engine. The optional Apply action replaces the previous profile only after an improvement. See [validation](docs/05-validation.md) for live monitoring and separate scripted checks.
 
 ## First use
 

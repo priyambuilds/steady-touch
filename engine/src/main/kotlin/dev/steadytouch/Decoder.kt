@@ -14,12 +14,12 @@ val centers = buildMap {
         row.forEachIndexed { x, c -> put(c, Point((10 - row.length)/2.0 + x + .5, y + .5)) }
     }
 }
-data class Tap(val key: Char, val down: Long, val up: Long, val points: List<Point>, val overlap: Boolean = false) {
+data class Tap(val key: Char, val down: Long, val up: Long, val points: List<Point>, val overlap: Boolean = false, val trace:Trace=Trace(),val posture:Int=0) {
     fun at(mode: Int) = points[mode]
 }
 data class Label(val expected: Char, val tap: Tap)
 data class Profile(val mode: Int, val bias: Point, val offsets: Map<Char,Point>, val window: Long, val count: Int,
-                   val learning: Learning = Learning(), val axisWeight: Double = 1.0)
+                   val learning: Learning = Learning(), val axisWeight: Double = 1.0, val motor:Motor=Motor())
 data class Options(val aim: Boolean = true, val repeats: Boolean = true, val strength: Int = 50)
 
 object Trainer {

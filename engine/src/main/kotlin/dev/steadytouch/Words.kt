@@ -5,6 +5,13 @@ class Words(lines: Sequence<String>) {
     private val costs = HashMap<String,Int>(40000)
     private val doubles=HashSet<String>()
     private val prefixes=HashSet<String>()
+    private val bigrams=IntArray(26*26)
+    fun transition(prefix:String,key:Char):Double {
+        val prev=prefix.lastOrNull() ?: return 0.0
+        val count=bigrams[(prev-'a')*26+(key-'a')]
+        return .035*kotlin.math.ln(1.0+count)
+            .coerceAtMost(6.0)*-1
+    }
     private val near = centers.mapValues { (key, origin) ->
         centers.filter { (k,point) -> k != key && (point-origin).squared < 2.01 }.keys
     }
@@ -13,6 +20,8 @@ class Words(lines: Sequence<String>) {
             val split=line.indexOf(' ')
             if(split>0) {
                 val w=line.substring(0,split)
+                if(w.any { it !in centers }) return@forEach
+                for(i in 1 until w.length) bigrams[(w[i-1]-'a')*26+(w[i]-'a')]++
                 costs[w]=line.substring(split+1).toInt()
                 for(i in w.indices) {
                     prefixes.add(w.substring(0,i+1))
@@ -22,6 +31,7 @@ class Words(lines: Sequence<String>) {
         }
     }
 
+    fun known(w:String)=w in costs || Language.protect(w)
     fun likelyDouble(text:String,key:Char):Boolean? {
         val current=text.substringAfterLast(' ')
         if(current.lastOrNull()!=key) return null
@@ -31,7 +41,7 @@ class Words(lines: Sequence<String>) {
     // Beam search over dictionary prefixes. Each tap may produce a nearby key,
     // continue the same intended letter or be an extra contact. Suggestions only.
     fun suggestion(input:String):String? {
-        if(input.length !in 4..16 || input in costs || input.any { it !in centers } ||
+        if(input.length !in 4..16 || known(input) || input.any { it !in centers } ||
             input.toSet().size<3) return null
         var beam=mapOf("" to 0.0)
         for((index,key) in input.withIndex()) {
@@ -69,7 +79,7 @@ class Words(lines: Sequence<String>) {
     }
 
     fun correction(word: String): String? {
-        if(word.length !in 4..20 || word.any { it !in 'a'..'z' } || word in costs) return null
+        if(word.length !in 4..20 || word.any { it !in 'a'..'z' } || known(word)) return null
         // Long expressive stretches such as "hiiii" and repeated test letters are deliberate until proven otherwise.
         if(word.toSet().size < 3 || word.indices.any { i -> i>=3 && (1..3).all { word[i-it]==word[i] } }) return null
         var best=""
@@ -110,18 +120,20 @@ class Words(lines: Sequence<String>) {
 
 /** Text exists only while we own this composition. Never read surrounding app text. */
 class WordBuffer {
+    private val locations=mutableListOf<Point?>()
+    fun evidence()=locations.toList()
     var text = ""
         private set
     var eligible = true
         private set
-    fun reset(allow: Boolean = true) { text=""; eligible=allow }
-    fun append(c: Char) {
+    fun reset(allow: Boolean = true) { text=""; locations.clear(); eligible=allow }
+    fun append(c: Char,point:Point?=null) {
         val allowed=when(c) {
-            ' ' -> text.length>=2 && ' ' !in text
+            ' ' -> text.isNotEmpty() && ' ' !in text
             '.' -> text.isNotEmpty() && !text.endsWith(' ')
             else -> c in 'a'..'z'
         }
         if(!eligible || !allowed || (c!=' ' && text.substringAfterLast(' ').length>=20)) reset(false)
-        else text += c
+        else { text += c; locations+=point }
     }
 }
