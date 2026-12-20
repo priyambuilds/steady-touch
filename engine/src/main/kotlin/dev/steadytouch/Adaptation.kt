@@ -9,7 +9,8 @@ data class Adjustment(
     val repeatScale: Double = 1.0
 )
 
-data class Learning(val keys: Map<Char, Adjustment> = emptyMap(), val updates: Int = 0) {
+data class Learning(val keys: Map<Char, Adjustment> = emptyMap(), val updates: Int = 0,
+                    val context: List<Int> = List(RepairKind.entries.size) { 0 }) {
     operator fun get(key: Char) = keys[key] ?: Adjustment()
 }
 
@@ -49,5 +50,36 @@ fun Profile.learn(event: Feedback, accepted: Boolean): Profile {
             updated[key] = prior.copy(repeatScale = scale)
         }
     }
-    return copy(learning = Learning(updated, (learning.updates + 1).coerceAtMost(1_000_000)))
+    return copy(learning = learning.copy(keys=updated,updates= (learning.updates + 1).coerceAtMost(1_000_000)))
+}
+
+/** Positive values require more evidence in this edit class. Never save words. */
+enum class RepairKind { GROUP, NEIGHBOR, OMITTED, SPACING }
+fun Learning.feedback(kind:RepairKind,confirmed:Boolean):Learning {
+    val next=context.toMutableList()
+    next[kind.ordinal]=(next[kind.ordinal]+if(confirmed) -1 else 2).coerceIn(-3,8)
+    return copy(context=next,updates=(updates+1).coerceAtMost(1_000_000))
+}
+
+/** One observation per explicitly labelled training line. Never infer
+ * preferences from silence or on validation prompts. */
+class ContextFit {
+    private val hits=IntArray(RepairKind.entries.size)
+    fun observe(goal:String,raw:String) {
+        if(raw==goal || goal.isEmpty() || editDistance(goal,raw)>maxOf(2,goal.length/3)) return
+        val a=goal.replace(" ","")
+        val b=raw.replace(" ","")
+        val type=when {
+            a==b -> RepairKind.SPACING
+            a.length==b.length && a.indices.all { i -> a[i]==b[i] ||
+                (a[i] in centers && b[i] in centers && (centers.getValue(a[i])-centers.getValue(b[i])).squared<=1.6) } -> RepairKind.NEIGHBOR
+            a.length==b.length+1 && a.indices.any { a.removeRange(it,it+1)==b } -> RepairKind.OMITTED
+            b.length==a.length+1 && (1 until b.length).any { b[it]==b[it-1] && b.removeRange(it,it+1)==a } -> RepairKind.GROUP
+            else -> return
+        }
+        hits[type.ordinal]++
+    }
+    fun learned()=RepairKind.entries.fold(Learning()) { acc,k ->
+        if(hits[k.ordinal]>=2) acc.feedback(k,true) else acc
+    }
 }

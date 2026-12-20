@@ -28,6 +28,10 @@ def play(commands):
     adb("shell","set -e; "+"; ".join(guard+" || exit 1; "+cmd for cmd in commands))
 
 keys=screen()
+if "Developer tools" in keys:
+    play([keys["Developer tools"]])
+    sleep(.4)
+    keys=screen()
 if "Test my typing" in keys and "Next" not in keys:
     play([keys["Test my typing"]])
     sleep(.4)

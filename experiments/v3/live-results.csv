@@ -1,0 +1,6 @@
+condition,samples,characters,raw,v2,original,adaptive,burstOnly,agreementOnly,noDouble,noCenter,noFallback,tree,gru,oldExtra,oldMissing,oldWrong,newExtra,newMissing,newWrong,unified,extra,missing,wrong
+control,96,768,0,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+dense,96,768,1324,20,52,41,47,44,42,52,24,62,30,47,3,2,33,5,3,34,20,7,7
+lateral,96,768,1324,638,352,288,321,314,348,312,251,299,380,347,1,4,282,2,4,240,223,4,13
+delayed,96,768,1324,573,536,351,449,421,532,536,266,490,503,534,0,2,345,0,6,248,238,0,10
+previous,384,2121,835,385,346,292,328,304,346,345,265,322,394,207,4,135,151,5,136,237,127,6,104

@@ -6,12 +6,12 @@ import android.graphics.drawable.*
 import android.view.*
 import android.widget.*
 
-const val ink = "#14203B"
-const val blue = "#344CC5"
-const val dim = "#52617A"
-const val light = "#E6EBFF"
+const val ink = "#141416"
+const val blue = "#16171A"
+const val dim = "#575960"
+const val light = "#EFF1F5"
 const val white = "#FFFFFF"
-const val teal = "#086C57"
+const val teal = "#18599C"
 fun Context.dp(v: Int) = (resources.displayMetrics.density*v).toInt()
 fun Context.round(color: String, radius: Int = 16) = GradientDrawable().apply {
     setColor(Color.parseColor(color)); cornerRadius = dp(radius).toFloat()
@@ -35,7 +35,7 @@ fun Context.action(s: String, primary: Boolean = false, click: () -> Unit) = But
     minHeight = dp(50); pad(10,6)
     setTextColor(Color.parseColor(if (primary) white else blue))
     background = RippleDrawable(android.content.res.ColorStateList.valueOf(0x25000000),
-        round(if (primary) blue else light,14),null)
+        round(if (primary) blue else light,28),null)
     stateListAnimator = null
     setOnClickListener { click() }
 }

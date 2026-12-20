@@ -18,6 +18,7 @@ def check(submitted, contacts):
     assert int(counts["submitted"]) == submitted and int(counts["contacts"]) == contacts, counts
     assert sum(int(counts[k]) for k in ("extra","wrong","missing")) == int(counts["v3"])
     assert sum(int(counts[k]) for k in ("aExtra","aWrong","aMissing")) == int(counts["adaptive"])
+    assert sum(int(counts[k]) for k in ("aimExtra","aimWrong","aimMissing")) == int(counts["aim"])
     return counts
 
 def run():
@@ -27,7 +28,13 @@ def run():
     adb("shell","am start -S -W -n dev.steadytouch/.MainActivity")
     sleep(1)
     play("swipe 480 1780 480 900 400")
-    play("tap 510 2220")
+    for label in ("Developer tools","Engine Lab"):
+        import re
+        raw=adb("exec-out","uiautomator","dump","/dev/tty")
+        bounds=re.search('text="'+label+r'"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',raw)
+        assert bounds,label
+        l,t,r,b=map(int,bounds.groups())
+        play(f"tap {(l+r)//2} {(t+b)//2}")
     sleep(.8)
     check(0,0)
     play("tap 270 1820","tap 270 1820","swipe 980 1358 105 1358 300")
@@ -39,7 +46,7 @@ def run():
     keys = {" ": "tap 600 2260"}
     for row,x,y in [("qwertyuiop",54,1820),("asdfghjkl",108,1970),("zxcvbnm",216,2118)]:
         keys.update({k:f"tap {x+i*108} {y}" for i,k in enumerate(row)})
-    for i,sample in enumerate(["meet me","coffee","kal milte hai","vxnp","mnmn"]):
+    for i,sample in enumerate(["meet me","coffee","kal milte hai","vxnp","mnmn","nezt ezzam"]):
         commands = [keys[k] for k in sample]
         if i == 0:
             commands[:1] = ["tap 822 2118","tap 799 2118","tap 818 2118"]
@@ -48,8 +55,8 @@ def run():
         play("tap 740 1680")
         counts = check(i+1,0)
         print(counts,flush=True)
-        assert counts["raw"] == "2" and counts["undo"] == "0"
-    assert counts["characters"] == "34"
+        assert counts["raw"] == ("5" if i==5 else "2") and counts["undo"] == "0"
+    assert counts["characters"] == "43"
     play("tap 164 244")
     assert report(SERIAL) is None
 

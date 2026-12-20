@@ -38,16 +38,27 @@ class LiveMotion(ctx: Context) : SensorEventListener {
         }
     }
 
-    fun risk(): Double? {
+    var fused=0
+        private set
+    var missing=0
+        private set
+    fun risk(tap:Tap?=null): Double? {
         if (!active) return null
         val now = SystemClock.elapsedRealtimeNanos()
         val a = accel.risk(now,false)
         val g = gyro.risk(now,true)
-        return if (a == null) g else maxOf(a,g ?: 0.0)
+        if(tap==null) return MotionFusion.estimate(a,g,null,null)
+        val uptime=SystemClock.uptimeMillis()
+        val end=now-(uptime-tap.up)*1_000_000L
+        if(now-end !in 0L..120_000_000L) { missing++; return null }
+        val start=end-(tap.up-tap.down)*1_000_000L
+        val contact=listOfNotNull(accel.during(start,end,false),gyro.during(start,end,true)).maxOrNull()
+        if(contact!=null && (a!=null || g!=null)) fused++ else missing++
+        return MotionFusion.estimate(a,g,contact,tap)
     }
 
     override fun onSensorChanged(e: SensorEvent) {
-        if (!active) return
+        if (!active || e.values.size<3 || (0..2).any { !e.values[it].isFinite() }) return
         val window = if (e.sensor.type == Sensor.TYPE_GYROSCOPE) gyro else accel
         if(window===accel) {
             val weight=if(samples==0) 1.0 else .12

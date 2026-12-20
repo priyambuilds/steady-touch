@@ -1,12 +1,12 @@
 package dev.steadytouch
 
 data class LabScore(val characters:Int,val raw:Int,val v2:Int,val errors:LabErrors,val undoCount:Int,
-                    val adaptive:LabErrors,val comparisons:Map<LabPolicy,Int>) {
+                    val adaptive:LabErrors,val aim:LabErrors,val comparisons:Map<LabPolicy,Int>) {
     val v3 get()=errors.total
 }
-data class Inspection(val taps:String,val baseline:String,val next:LabFrame,val adaptive:LabFrame,val elapsedUs:Long)
+data class Inspection(val taps:String,val baseline:String,val next:LabFrame,val adaptive:LabFrame,val aim:LabFrame,val elapsedUs:Long)
 class EngineLab(private val p:Profile,private val opts:Options,private val words:Words?,private val models:V3Models?) {
-    val prompts=listOf("meet me","coffee","kal milte hai","vxnp","mnmn")
+    val prompts=listOf("meet me","coffee","kal milte hai","vxnp","mnmn","next exam")
     val scores=mutableListOf<LabScore>()
     val frames=mutableListOf<Inspection>()
     private var undoCount=0
@@ -14,6 +14,7 @@ class EngineLab(private val p:Profile,private val opts:Options,private val words
     private var baseline=ContactStream(p,opts,words)
     private var next=SequenceV3(p,opts,models,words)
     private var adaptive=SequenceV3(p,opts,models,words,LabPolicy.ADAPTIVE)
+    private var aim=AimDecoder(p,opts,models,words)
     private var generation=0L
     val done get()=scores.size==prompts.size
     val ready get()=models!=null
@@ -23,10 +24,11 @@ class EngineLab(private val p:Profile,private val opts:Options,private val words
         samples+=c
         baseline.push(c)
         val result=next.push(c)
-        val start=System.nanoTime()
         val updated=adaptive.push(c)
+        val start=System.nanoTime()
+        val predicted=aim.push(c)
         val elapsed=(System.nanoTime()-start)/1000
-        frames+=Inspection(samples.joinToString("") { it.key.toString() },baseline.result().output,result,updated,elapsed)
+        frames+=Inspection(samples.joinToString("") { it.key.toString() },baseline.result().output,result,updated,predicted,elapsed)
     }
     fun reset() {
         generation++
@@ -35,6 +37,7 @@ class EngineLab(private val p:Profile,private val opts:Options,private val words
         baseline=ContactStream(p,opts,words)
         next=SequenceV3(p,opts,models,words)
         adaptive=SequenceV3(p,opts,models,words,LabPolicy.ADAPTIVE)
+        aim=AimDecoder(p,opts,models,words)
     }
     fun undo() {
         if(samples.isEmpty()) return
@@ -61,7 +64,7 @@ class EngineLab(private val p:Profile,private val opts:Options,private val words
                 editDistance(target,output)
             }
             LabResult(revision,LabScore(target.length,editDistance(target,f.taps),editDistance(target,f.baseline),
-                labErrors(target,f.next.output),count,labErrors(target,f.adaptive.output),edits))
+                labErrors(target,f.next.output),count,labErrors(target,f.adaptive.output),labErrors(target,f.aim.output),edits))
         }
     }
     fun accept(result:LabResult) {
@@ -79,6 +82,8 @@ class EngineLab(private val p:Profile,private val opts:Options,private val words
         "aMissing=${scores.sumOf { it.adaptive.missing }} aWrong=${scores.sumOf { it.adaptive.wrong }} "+
         "noDouble=${total(LabPolicy.NO_DOUBLE)} noCenter=${total(LabPolicy.NO_CENTER)} "+
         "noFallback=${total(LabPolicy.NO_FALLBACK)} burstOnly=${total(LabPolicy.BURST_ONLY)} "+
-        "agreementOnly=${total(LabPolicy.AGREEMENT_ONLY)}"
+        "agreementOnly=${total(LabPolicy.AGREEMENT_ONLY)} "+
+        "aim=${scores.sumOf { it.aim.total }} aimExtra=${scores.sumOf { it.aim.extra }} "+
+        "aimMissing=${scores.sumOf { it.aim.missing }} aimWrong=${scores.sumOf { it.aim.wrong }}"
 }
 data class LabResult(val generation:Long,val score:LabScore)

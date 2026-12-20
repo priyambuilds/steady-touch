@@ -1,0 +1,16 @@
+// Use only with :engine:test --tests '*SentenceWindowTest.freshPhrases'.
+// The input model stays on disk and in the APK. Omit it from this test classpath.
+gradle.projectsEvaluated {
+    def engine = gradle.rootProject.project(':engine')
+    def temp = engine.layout.buildDirectory.dir('comparison/resources')
+    def stripped = engine.tasks.register('copyWithoutCounts', Sync) {
+        dependsOn engine.tasks.named('processResources')
+        from(engine.sourceSets.main.output.resourcesDir) { exclude 'context-en.bin' }
+        into temp
+    }
+    engine.tasks.named('test') {
+        dependsOn stripped
+        classpath = engine.files(engine.sourceSets.test.output, engine.sourceSets.main.output.classesDirs, temp, engine.configurations.testRuntimeClasspath)
+        systemProperty "context.ablation","true"
+    }
+}

@@ -5,7 +5,7 @@ import kotlin.math.*
 
 private fun sigmoid(z:Double)=1.0/(1+exp(-z))
 
-/** Immutable synthetic research weights. Recurrent memory is per lab stream. */
+/** Immutable synthetic research weights. Recurrent memory is per typing stream. */
 class V3Models private constructor(private val trees:List<List<DoubleArray>>,private val bias:Double,
                                    private val gru:List<DoubleArray>) {
     companion object {

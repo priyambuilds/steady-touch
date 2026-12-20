@@ -109,11 +109,18 @@ class IntentEngine(private val profile:Profile?,private val options:Options=Opti
             initial=Decision.Keep(t.key)
             feedback=null
         }
-        val point=t.at(p.mode)-state.shift
-        fun distance(k:Char):Double {
-            val d=point-centers.getValue(k)-p.offset(k)
-            return d.x*d.x*p.axisWeight+d.y*d.y/p.axisWeight
+        // With no language evidence, a second precise center hit can be deliberate.
+        // Keep it reversible and allow further contacts in the burst to be grouped.
+        val center=centers.getValue(t.key)
+        val deliberatePair=p.spread.isNotEmpty() && double==null && recent?.key==t.key &&
+            gap>=0 && (t.at(1)-center).squared<.04 && (recent.at(1)-center).squared<.04 &&
+            emitted.lastOrNull()==t.key && emitted.dropLast(1).lastOrNull()!=t.key
+        if(deliberatePair && initial==Decision.Suppress) {
+            initial=Decision.Keep(t.key)
+            feedback=null
         }
+        val point=t.at(p.mode)-state.shift
+        fun distance(k:Char)=p.spatialCost(point,k)
         val keys=centers.keys.filter { it==t.key || options.aim && distance(it)<.65 }
             .sortedBy(::distance).take(3)
         val best=distance(keys.first())
@@ -128,7 +135,7 @@ class IntentEngine(private val profile:Profile?,private val options:Options=Opti
                 x[1]=gap/200.0
                 var odds=p.motor.probability(x)
                 odds+=state.instability*.23*(1-odds)
-                if(double==true && gap>=0 && path.skipped==0) odds*=.18
+                if((double==true || deliberatePair) && gap>=0 && path.skipped==0) odds*=.18
                 (odds*(1-risk)*(.5+options.strength/100.0)).coerceIn(.001,.99)
             }
             val returnTrip=path.skipped>0 && delta<.32 && anchor?.key==t.key && recent?.key!=t.key
@@ -150,7 +157,7 @@ class IntentEngine(private val profile:Profile?,private val options:Options=Opti
         }
         val before=emitted
         emitted+=output
-        if(initial is Decision.Keep && winner.text==before && winner.skipped>0 && margin>.85-.26*state.instability &&
+        if(!deliberatePair && initial is Decision.Keep && winner.text==before && winner.skipped>0 && margin>.85-.26*state.instability &&
             gap<=200 && double!=true && (t.up-t.down)>0) {
             emitted=before
             alternative=null

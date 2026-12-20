@@ -1,5 +1,7 @@
 # SteadyTouch V3 engineering workflow
 
+See [Unified typing](11-unified-typing.md) for the active engine and screen locations. Earlier V2 and V3 deployment notes describe historical builds.
+
 This is the working plan for the next decoder. See [status](06-status.md) for what has run. A checkbox is a deliverable, not an accuracy claim. Read [architecture](02-architecture.md), [privacy](04-privacy.md) and [validation](05-validation.md) before changing a boundary. Preserve the existing V2 keyboard as a comparator throughout development.
 
 ## 1. Define the failure before tuning
@@ -199,3 +201,13 @@ Run `./gradlew --offline :engine:test --tests '*BurstTest' --rerun-tasks` and co
 | Previous | 385 | 346 | 292 | 4 → 5 |
 
 Keep the lab isolated until independent retention and recovery checks pass. These counts report alignment edits only. The earlier phone trial cannot be replayed because it retained no touch history.
+
+## 11. V3.2 neighboring-key test
+
+The six-prompt lab displays raw, V2 and V3.2. The added final sample is “next exam”. The watcher stops after six submissions. The new aim, aimExtra, aimMissing and aimWrong counters belong to V3.2. Prior adaptive fields remain V3.1. Restore V3.1 changes the displayed prediction for this sample only. All engines are scored independently regardless of the displayed row. Clear resets display and transient state.
+
+[SequenceV3](../engine/src/main/kotlin/dev/steadytouch/SequenceV3.kt) tests a trajectory heuristic only under AIM policy. The first point and path mean must be within 0.32 and 0.34 pitches of the same adjacent key and the release within 0.75 of that key. The mean then replaces the usual spatial observation. A full centered miss has no such evidence. [AimDecoder](../engine/src/main/kotlin/dev/steadytouch/AimDecoder.kt) independently evaluates provisional single-word repairs after physical filtering. Only unknown non-prefix tokens of 4–12 letters are considered. A candidate can substitute one neighbor and optionally remove one duplicate, or remove just a duplicate. Existing frequency and margin gates apply. Preserving recognized words and prefixes sacrifices some recall. No target is passed into either stage. The automatic repair expires on further typing if the new token no longer supports it. Space finalizes the displayed token in the lab. Clear or Backspace replays remaining contacts.
+
+Use fictional controls. Try a light X landing with release barely across the Z boundary, deliberate Z centered, an ambiguous token like tezt, and nezt ezzam during the last exercise. Keep deliberate replacements separate from natural attempts. No actual host typing is changed. Check the no-correction controls before considering wider trials.
+
+[AimTest](../engine/src/test/kotlin/dev/steadytouch/AimTest.kt) uses seed 83911, 300 entries selected from the first 2,000 eligible dictionary entries and center taps spaced 350 ms apart. Known controls remained intact. Of 300 neighboring substitutions 268 were repaired exactly. With the wrong key duplicated 261 of 300 were exact and one case worsened. Seven of 300 arbitrary strings were incorrectly changed. This dictionary-dependent test measures the repair path on familiar words, not human accuracy or generalization. Next test independent names, transliteration and natural timing. Consider stronger spatial requirements for ambiguous vocabulary before any IME trial.

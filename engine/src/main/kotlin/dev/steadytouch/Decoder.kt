@@ -19,7 +19,8 @@ data class Tap(val key: Char, val down: Long, val up: Long, val points: List<Poi
 }
 data class Label(val expected: Char, val tap: Tap)
 data class Profile(val mode: Int, val bias: Point, val offsets: Map<Char,Point>, val window: Long, val count: Int,
-                   val learning: Learning = Learning(), val axisWeight: Double = 1.0, val motor:Motor=Motor())
+                   val learning: Learning = Learning(), val axisWeight: Double = 1.0, val motor:Motor=Motor(),
+                   val spread:Map<Char,Spread> = emptyMap())
 data class Options(val aim: Boolean = true, val repeats: Boolean = true, val strength: Int = 50)
 
 object Trainer {
@@ -95,12 +96,15 @@ class Decoder(private val profile: Profile?, private val options: Options = Opti
         val origin = centers.getValue(raw)
         val adaptation = profile.learning[raw]
         val gap = if (prev == null) -1L else tap.down - prev.up
-        val rapid = prev?.key == raw && gap in 0..160
+        // Same raw cell can contain two different learned targets.
+        val crossing=profile.spread.isNotEmpty() && prev?.key==raw && options.aim &&
+            (prev.at(1)-tap.at(1)).squared>.16 && (prev.at(1)-origin).squared<.05
+        val rapid = prev?.key == raw && gap in 0..160 && !crossing
         // Follow a physical contact cluster across key boundaries. Limit both drift
         // from the accepted contact and the gap since the most recent contact.
         latest=tap
         run=1
-        if (options.repeats && profile.window>0 && prev!=null && recent!=null &&
+        if (!crossing && options.repeats && profile.window>0 && prev!=null && recent!=null &&
             risk<.35 && gap in 0..1650 && priorRun<10 && adaptation.repeatScale>=.95 &&
             profile.learning[prev.key].repeatScale>=.95) {
             val interval=tap.down-recent.up
@@ -138,10 +142,8 @@ class Decoder(private val profile: Profile?, private val options: Options = Opti
             var best = Double.POSITIVE_INFINITY
             var second = best
             var winner = raw
-            val w = profile.axisWeight
             for (key in neighbors.getValue(raw)) {
-                val delta = point - centers.getValue(key) - profile.offset(key)
-                val score = delta.x * delta.x * w + delta.y * delta.y / w
+                val score = profile.spatialCost(point,key)
                 if (score < best) {
                     second = best
                     best = score

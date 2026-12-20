@@ -4,7 +4,7 @@ import re
 import subprocess
 import time
 
-FIELDS = "submitted contacts ready characters raw v2 v3 extra missing wrong undo adaptive aExtra aMissing aWrong noDouble noCenter noFallback burstOnly agreementOnly".split()
+FIELDS = "submitted contacts ready characters raw v2 v3 extra missing wrong undo adaptive aExtra aMissing aWrong noDouble noCenter noFallback burstOnly agreementOnly aim aimExtra aimMissing aimWrong".split()
 PATTERN = re.compile("lab " + " ".join(
     key + ("=(true|false)" if key == "ready" else r"=([0-9]+)") for key in FIELDS
 ))
@@ -31,6 +31,6 @@ if __name__ == "__main__":
         if counts and counts != previous:
             print(" ".join(f"{k}={v}" for k, v in counts.items()), flush=True)
             previous = counts
-            if counts["submitted"] == "5" or counts["ready"] == "false":
+            if counts["submitted"] == "6" or counts["ready"] == "false":
                 break
         time.sleep(2)

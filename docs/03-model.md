@@ -1,5 +1,17 @@
 # Calibration and decision design
 
+See [V13 joint decoding](16-joint-decoding.md) for the current automatic pause review, model and feedback policy.
+
+See [V12.1 sentence correction and next steps](15-sentence-window.md) for the previous sentence model and evaluation.
+
+See [V12 runtime and validation](14-finals.md) for the current implementation. Earlier version notes below describe their respective builds.
+
+[V6 automatic reconstruction](13-sentence-intent.md) is the active path. It supersedes the older suggestion, manual check, confirmation and short composition descriptions below.
+
+See [Unified typing](11-unified-typing.md) for the active engine and screen locations. Earlier V2 and V3 deployment notes describe historical builds.
+
+See [V4 personal touch](10-personal-touch.md) for the new optional regional calibration, verification and profile format.
+
 ## Two-minute target
 
 The optional lesson uses 19 intended contacts across meet, coffee, book and smile. Hold the target until a non-overlapping contact lands within 0.7 key pitches. Ignore repeats of the prior key when a different key is requested. Require at least 110 ms between down events for same-key doubles. Advance only when the word is complete. Keep the old profile until Save. These thresholds and the two-minute target still need human testing. Without a measured repeat window the starter uses 105 ms.
@@ -8,7 +20,7 @@ The optional lesson uses 19 intended contacts across meet, coffee, book and smil
 
 On Space, check lowercase out-of-dictionary words for adjacent substitutions, swapped letters, missing doubles and extra repeats. Use frequency and the margin over the next option to decide whether to correct. Word Undo restores the prior spelling.
 
-PhraseRescue aligns two lower-case tokens with a short list of common phrases. Dynamic programming lets multiple contacts map to one key and discounts neighboring QWERTY hits and missed doubles. An internal period can act as a stray tap. Reject distant pairs and exact known phrases. Show the best remaining match as an explicit choice. No automatic phrase replacement. The practice pad can compare both raw and filtered taps. The IME uses only its own current composition, so results can differ. It groups consecutive tokens in pairs, not a rolling sentence window. A word correction, unsupported character, cursor change or editor reset may break the pair.
+PhraseRescue aligns two lower-case tokens with a short list of common phrases. Dynamic programming lets multiple contacts map to one key and discounts neighboring QWERTY hits and missed doubles. An internal period can act as a stray tap. Reject distant pairs and exact known phrases. Show the best remaining match as an explicit choice. No automatic phrase replacement. The practice pad can compare both raw and filtered taps. The IME uses only its own current composition, so results can differ. The current [sentence window](11-unified-typing.md) checks overlapping pairs and keeps earlier words available for optional repair. A word correction, unsupported character, cursor change or editor reset may break the pair.
 
 ## Spatial fitting
 
@@ -58,3 +70,15 @@ Test my typing aligns each of the first four submitted samples with its target b
 ## Recent motion and alignment
 
 AdaptiveContext estimates recent instability from reversals and close contacts. It slightly increases support for extra-contact paths during a burst. Only stable contacts near a key contribute to small motion-conditioned aim adjustments. Separate in-memory residuals cover three drift regions and four device poses when opted into motion sensing. Pose derives from filtered acceleration, not hand identity. Motion, pause and editor lifecycle constrain adaptation. Replay draws contact paths only within dedicated practice and shows decisions rather than claiming user intent. See [language model details](08-local-model.md).
+
+## V20 timing and personalization
+
+SequenceV3 in unified mode now uses repeatPrior as an odds multiplier for same-key contacts with a reliable profile. Calibration needs at least 12 labels and a 65–120 ms window. Missing or starter windows are neutral. Above a faster typist’s window the multiplier can decrease to about 0.70. Only an existing dropped run can get an increase, capped at 1.10. No multiplier for neighboring keys, high sensor risk, unfamiliar context or gaps beyond 225 ms. Existing plausibility and center protection remain. GestureFit maps average calibrated horizontal and vertical spread to 15–22 dp and 31–41 dp cursor detents. Hold extensions are 0–140 ms. No silent relocation of visible keys.
+
+SentencePace takes the median of up to nine intervals in 95–900 ms after at least four observations. Wait three median intervals, clamped to 650–1550 ms. Otherwise use 780 ms. Existing worker deadline and ownership checks remain. SentenceCase anchors capitals to punctuation in the owned text. Other mixed case remains a composition boundary. These are engineering heuristics. No new trained weights or real-user benefit claim.
+
+## V27–V30
+
+See [paragraph reconstruction](21-v27-v30.md). The live decision and repeat filtering remain active. A temporary spatial distribution preserves contact alternatives for joint review. The keyboard uses existing calibration and a bounded three-region moving residual. The new [severe-error GRU](../experiments/v29/README.md) uses synthetic corruption of public English text. It does not learn from messages. The original sentence network remains available for milder inputs. Neither the relative spatial weights nor a margin over alternative sentences should be reported to users as calibrated confidence. Substantial unresolved errors remain under extreme drift.
+
+The final V30 update adds [an all-letter displacement model](../experiments/v30/README.md), coherent directional inversion and a constrained rebound search. The supplementary model is used only for high uncertainty in eligible text. It is separate from the deterministic direction detector. A high score under the train-time generator cannot justify clinical claims or unrestricted rewriting.

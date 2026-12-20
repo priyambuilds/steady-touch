@@ -8,7 +8,13 @@ object ProfileCodec {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             fun point(p: Point) { out.writeDouble(p.x); out.writeDouble(p.y) }
-            out.writeInt(3)
+            val extended=profile.learning.context.any { it!=0 }
+            out.writeInt(if(extended) 5 else if(profile.spread.isEmpty()) 3 else 4)
+            if(extended) {
+                out.writeBoolean(profile.spread.isNotEmpty())
+                require(profile.learning.context.size==RepairKind.entries.size)
+                for(n in profile.learning.context) out.writeByte(n.also { require(it in -3..8) })
+            }
             out.writeInt(profile.mode)
             point(profile.bias)
             out.writeLong(profile.window)
@@ -24,13 +30,22 @@ object ProfileCodec {
             }
             profile.motor.weights.forEach { out.writeDouble(it) }
             out.writeDouble(profile.motor.variance)
+            if(profile.spread.isNotEmpty()) for(k in centers.keys) {
+                val s=profile.spread.getValue(k)
+                out.writeDouble(s.x)
+                out.writeDouble(s.y)
+            }
         }
         return bytes.toByteArray()
     }
 
     fun decode(bytes: ByteArray): Profile = DataInputStream(bytes.inputStream()).use { input ->
         val version = input.readInt()
-        require(version in 1..3)
+        require(version in 1..5)
+        val hasSpread=version==4 || (version==5 && input.readBoolean())
+        val context=List(RepairKind.entries.size) {
+            if(version==5) input.readByte().toInt().also { require(it in -3..8) } else 0
+        }
         fun point(limit: Double) = Point(input.readDouble(),input.readDouble()).also {
             require(it.squared <= limit * limit + 1e-8)
         }
@@ -51,7 +66,9 @@ object ProfileCodec {
         val motor=if(version<3) Motor() else Motor(List(Motor.prior.size) { i ->
             input.readDouble().also { require(kotlin.math.abs(it-Motor.prior[i])<=.851) }
         },input.readDouble().also { require(it in .055.. .18) })
+        fun variance()=input.readDouble().also { require(it in .035.. .18) }
+        val spread=if(hasSpread) centers.keys.associateWith { Spread(variance(),variance()) } else emptyMap()
         require(input.available() == 0)
-        Profile(mode,bias,offsets,window,count,Learning(learned,updates),weight,motor)
+        Profile(mode,bias,offsets,window,count,Learning(learned,updates,context),weight,motor,spread)
     }
 }

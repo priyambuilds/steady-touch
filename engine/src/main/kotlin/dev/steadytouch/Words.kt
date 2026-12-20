@@ -31,9 +31,12 @@ class Words(lines: Sequence<String>) {
         }
     }
 
+    internal fun prefix(w:String)=w in prefixes
+    internal fun frequencyCost(w:String)=costs[w]
+    internal fun neighbors(k:Char)=near.getValue(k)
     fun known(w:String)=w in costs || Language.protect(w)
     fun likelyDouble(text:String,key:Char):Boolean? {
-        val current=text.substringAfterLast(' ')
+        val current=text.substringAfterLast(' ').substringAfterLast('\n')
         if(current.lastOrNull()!=key) return null
         return current in doubles
     }
@@ -78,7 +81,40 @@ class Words(lines: Sequence<String>) {
         }.minByOrNull { it.second }?.first
     }
 
-    fun correction(word: String): String? {
+    /** Only one adjacent substitution, optionally combined with one duplicate.
+     * Do not expand unknown strings, invent missing letters or rewrite a known prefix. */
+    internal fun repairLanding(word:String,repeats:Boolean):String? {
+        if(word.length !in 4..12 || word in prefixes || known(word)) return null
+        val candidate=correction(word,allowShortPair=true) ?: return null
+        fun fits(input:String):Boolean {
+            if(input.length!=candidate.length) return false
+            val changes=input.indices.filter { input[it]!=candidate[it] }
+            return changes.isEmpty() || changes.size==1 &&
+                candidate[changes.first()] in near.getValue(input[changes.first()])
+        }
+        if(fits(word)) return candidate
+        if(!repeats || word.length!=candidate.length+1) return null
+        return candidate.takeIf { word.indices.any { i ->
+            i>0 && word[i]==word[i-1] && fits(word.removeRange(i,i+1))
+        } }
+    }
+
+    /** High-specificity repairs that need no word boundary. */
+    internal fun immediate(raw:String,repeats:Boolean):String? {
+        if(raw.length !in 4..18 || known(raw) || raw.toSet().size<3 || raw.windowed(4).any { it.toSet().size==1 }) return null
+        val choices=mutableSetOf<String>()
+        for(i in 1..raw.lastIndex) {
+            val candidate=if(raw[i]==raw[i-1]) {
+                if(!repeats || raw.length<5) continue
+                raw.removeRange(i,i+1)
+            } else raw.replaceRange(i-1,i+1,"${raw[i]}${raw[i-1]}")
+            if(candidate in costs) choices+=candidate
+        }
+        return choices.singleOrNull()
+    }
+
+    fun correction(word: String): String? = correction(word,false)
+    private fun correction(word:String,allowShortPair:Boolean):String? {
         if(word.length !in 4..20 || word.any { it !in 'a'..'z' } || known(word)) return null
         // Long expressive stretches such as "hiiii" and repeated test letters are deliberate until proven otherwise.
         if(word.toSet().size < 3 || word.indices.any { i -> i>=3 && (1..3).all { word[i-it]==word[i] } }) return null
@@ -107,7 +143,7 @@ class Words(lines: Sequence<String>) {
                 val penalty=.56
                 offer(left+k+right,penalty)
             }
-            if(duplicate && word.length>=6) {
+            if(duplicate && word.length>=(if(allowShortPair) 5 else 6)) {
                 // A second error can be a neighboring key elsewhere in the same word.
                 val reduced=left+right
                 for(j in reduced.indices) for(k in near.getValue(reduced[j]))
@@ -119,7 +155,7 @@ class Words(lines: Sequence<String>) {
 }
 
 /** Text exists only while we own this composition. Never read surrounding app text. */
-class WordBuffer {
+class WordBuffer(private val sentence:Boolean=false) {
     private val locations=mutableListOf<Point?>()
     fun evidence()=locations.toList()
     var text = ""
@@ -127,7 +163,35 @@ class WordBuffer {
     var eligible = true
         private set
     fun reset(allow: Boolean = true) { text=""; locations.clear(); eligible=allow }
+    fun replace(value:String) {
+        val unchanged=text.commonPrefixWith(value).length
+        val suffix=text.commonSuffixWith(value).length.coerceAtMost(minOf(text.length,value.length)-unchanged)
+        val old=locations.toList()
+        reset()
+        if(sentence && Composition.supported(value)) {
+            text=value
+            repeat(value.length) { i ->
+                locations+=when {
+                    i<unchanged -> old[i]
+                    i>=value.length-suffix -> old[old.size-value.length+i]
+                    else -> null
+                }
+            }
+            return
+        }
+        value.forEachIndexed { i,k -> append(k,when {
+            i<unchanged -> old[i]
+            i>=value.length-suffix -> old[old.size-value.length+i]
+            else -> null
+        }) }
+    }
     fun append(c: Char,point:Point?=null) {
+        if(sentence) {
+            if(!eligible || !Composition.supported(text+c)) { reset(false); return }
+            text+=c
+            locations+=point
+            return
+        }
         val allowed=when(c) {
             ' ' -> text.isNotEmpty() && ' ' !in text
             '.' -> text.isNotEmpty() && !text.endsWith(' ')

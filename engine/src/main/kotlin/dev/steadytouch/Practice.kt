@@ -52,6 +52,59 @@ class WordPractice {
 
 /** Only counts from the foreground practice pad. No key names or event stream. */
 class PracticeStats {
+    private var trials=0
+    private var proposed=0
+    private var applied=0
+    private var stale=0
+    private var maxWorkerMs=0L
+    private var repaired=0
+    fun review(ms:Long,valid:Boolean,repair:PauseRepair?,changed:Boolean) {
+        trials++
+        if(!valid) stale++
+        if(repair!=null) proposed++
+        if(changed) { applied++; repaired+=repair?.changed ?: 0 }
+        maxWorkerMs=maxOf(ms,maxWorkerMs)
+    }
+    fun pauseReport()="pause trials=$trials proposed=$proposed applied=$applied spans=$repaired stale=$stale maxWorkerMs=$maxWorkerMs"
+    private var earlier=0
+    private var attempted=0
+    private var skipped=0
+    private var selected=0
+    fun rankRequest(started:Boolean) { attempted++; if(!started) skipped++ }
+    fun rankAlternative() { selected++ }
+    fun revision(before:String,after:String) {
+        val split=before.lastIndexOfAny(charArrayOf(' ','.','?','!'))
+        if(split>0 && !after.startsWith(before.take(split+1))) earlier++
+    }
+    fun contextReport()="context earlier=$earlier requested=$attempted skipped=$skipped selected=$selected"
+    private var ranked=0
+    private var unavailable=0
+    private val timing=IntArray(101)
+    fun verified(ok:Boolean) { if(ok) ranked++ else unavailable++ }
+    fun recordDecode(nanos:Long) { timing[(nanos/100000).coerceIn(0,100).toInt()]++ }
+    fun decoderReport():String {
+        val count=timing.sum()
+        fun percentile(p:Int):Int {
+            var sum=0
+            for(i in timing.indices) {
+                sum+=timing[i]
+                if(sum*100>=count*p) return if(count==0) 0 else (i+1)*100
+            }
+            return 0
+        }
+        return "decoder samples=$count p50Us=${percentile(50)} p95Us=${percentile(95)} over10ms=${timing.last()} ranked=$ranked unavailable=$unavailable"
+    }
+    private var live=0
+    private var boundary=0
+    private var undone=0
+    fun adjusted(onSpace:Boolean) { if(onSpace) boundary++ else live++ }
+    fun reverted() { undone++ }
+    private var recoveryReady=false
+    private var owned=false
+    private var resets=0
+    fun recovery(ready:Boolean,owns:Boolean){recoveryReady=ready;owned=owns}
+    fun lostOwnership(){resets++;recovery(false,false)}
+    fun spellingReport()="spelling live=$live space=$boundary undone=$undone ready=$recoveryReady owned=$owned resets=$resets"
     private var contacts=0
     private var repeats=0
     private var filtered=0

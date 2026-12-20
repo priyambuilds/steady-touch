@@ -9,3 +9,5 @@ local.properties
 tmp/
 *.jks
 *.keystore
+
+/dist/SteadyTouch/

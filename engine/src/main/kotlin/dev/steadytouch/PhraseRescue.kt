@@ -5,7 +5,7 @@ import kotlin.math.min
 
 /** Small, reviewable offline phrase prior. This lexicon is independent of practice prompts. */
 object PhraseRescue {
-    private val phrases = """
+    internal val pairs = """
         good morning|good evening|good night|good afternoon|good luck|good job|good idea|good day
         hello there|hello world|hi there|hey there|hey bro|hey man|how are|how is|how much|how long
         thank you|thanks again|thanks bro|thanks man|thanks for|love you|miss you|see you|see ya
@@ -63,11 +63,11 @@ object PhraseRescue {
     fun suggest(input:String): List<String> {
         val parts=input.trimEnd().split(' ')
         if(parts.size!=2 || parts.any { it.length !in 2..18 || it.any { c -> c !in positions } }) return emptyList()
-        if(parts.sumOf { it.length } < 6 || phrases.contains(parts)) return emptyList()
+        if(parts.sumOf { it.length } < 6 || pairs.contains(parts)) return emptyList()
         val (left,right)=parts
         val a=mutableMapOf<String,Double>()
         val b=mutableMapOf<String,Double>()
-        return phrases.mapNotNull { (first,second) ->
+        return pairs.mapNotNull { (first,second) ->
             val x=a.getOrPut(first){score(left,first)}
             if(x>first.length*.94) return@mapNotNull null
             val y=b.getOrPut(second){score(right,second)}

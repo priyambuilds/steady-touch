@@ -1,0 +1,5 @@
+condition,samples,v31_edits,v32_edits,improved,worse,exact
+known,300,0,0,0,0,300
+neighbor,300,300,32,268,0,268
+neighborRepeat,300,600,73,267,1,261
+arbitrary,300,0,7,0,7,293

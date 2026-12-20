@@ -12,3 +12,7 @@ ndk="$sdk/ndk/26.1.10909125"
 mkdir -p app/src/main/jniLibs/arm64-v8a
 cp .tools/android-rank/libsteady.so app/src/main/jniLibs/arm64-v8a/
 cp .tools/llama.cpp-b5046/LICENSE app/src/main/assets/llama-license.txt
+for compiler in "$ndk"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android29-clang++; do
+    "$compiler" -std=c++17 -shared -fPIC -O2 -static-libstdc++ -Wl,-z,max-page-size=16384 \
+      native/probe.cpp -lneuralnetworks -o app/src/main/jniLibs/arm64-v8a/libprobe.so
+done

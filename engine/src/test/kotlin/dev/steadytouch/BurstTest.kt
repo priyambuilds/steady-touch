@@ -48,9 +48,9 @@ class BurstTest {
     }
 
     @Test fun comparePolicies() {
-        val csv=StringBuilder("condition,samples,characters,raw,v2,original,adaptive,burstOnly,agreementOnly,noDouble,noCenter,noFallback,tree,gru,oldExtra,oldMissing,oldWrong,newExtra,newMissing,newWrong\n")
+        val csv=StringBuilder("condition,samples,characters,raw,v2,original,adaptive,burstOnly,agreementOnly,noDouble,noCenter,noFallback,tree,gru,oldExtra,oldMissing,oldWrong,newExtra,newMissing,newWrong,unified,extra,missing,wrong\n")
         for(kind in listOf("control","dense","lateral","delayed","previous")) {
-            val totals=IntArray(19)
+            val totals=IntArray(23)
             fun compare(target:String,taps:List<Contact>) {
                 val v2=ContactStream(starter,Options(),words)
                 taps.forEach { v2.push(it) }
@@ -58,7 +58,12 @@ class BurstTest {
                 totals[1]+=target.length
                 totals[2]+=editDistance(target,taps.joinToString("") { it.key.toString() })
                 totals[3]+=editDistance(target,v2.result().output)
-                for(policy in LabPolicy.entries) {
+                val shared=labErrors(target,replayContacts(taps,starter,Options(),words,unified=true).output)
+                totals[19]+=shared.total
+                totals[20]+=shared.extra
+                totals[21]+=shared.missing
+                totals[22]+=shared.wrong
+                for(policy in LabPolicy.entries.filter { it!=LabPolicy.AIM && it!=LabPolicy.UNIFIED }) {
                     val d=SequenceV3(starter,Options(),models,words,policy)
                     val errors=labErrors(target,taps.map(d::push).last().output)
                     totals[4+policy.ordinal]+=errors.total
@@ -89,6 +94,7 @@ class BurstTest {
                 val (target,taps)=simulated(78421+i,kind)
                 compare(target,taps)
             }
+            if(kind=="control") assertEquals(0,totals[19],"Clean input must remain intact")
             csv.appendLine(kind+","+totals.joinToString(","))
         }
         File("build/v31.csv").writeText(csv.toString())

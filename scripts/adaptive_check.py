@@ -24,8 +24,8 @@ def has(text):
 
 def settings():
     launch()
-    has("Personalized for you")
-    for label in ("Settings & privacy","Advanced options"):
+    has("Your touch profile")
+    for label in ("Privacy & help","Advanced options"):
         for attempt in range(4):
             node=next((n for n in tree().iter() if n.get("text")==label),None)
             if node is not None: break
