@@ -52,9 +52,9 @@ For many people with tremor, weak grip or reduced fine motor control, a tap look
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/media/tour-sentence.gif" width="240" alt="Sentence repair scene"><br><b>Sentence repair</b><br><sub>Repeats and slips cleaned up mid-word</sub></td>
-<td align="center" width="33%"><img src="docs/media/tour-paragraph.gif" width="240" alt="Paragraph memory scene"><br><b>Paragraph memory</b><br><sub>A later line repairs an earlier word</sub></td>
-<td align="center" width="33%"><img src="docs/media/keyboard-live.gif" width="240" alt="Real keyboard typing noisy taps"><br><b>The real keyboard</b><br><sub>Shipped engine, fictional noisy taps, 1.5×</sub></td>
+<td align="center" width="33%"><img src="docs/media/tour-sentence.gif" width="220" alt="Sentence repair scene"><br><b>Sentence repair</b><br><sub>Repeats and slips cleaned up mid-word</sub></td>
+<td align="center" width="33%"><img src="docs/media/tour-paragraph.gif" width="220" alt="Paragraph memory scene"><br><b>Paragraph memory</b><br><sub>A later line repairs an earlier word</sub></td>
+<td align="center" width="33%"><img src="docs/media/keyboard-live.gif" width="220" alt="Real keyboard typing noisy taps"><br><b>The real keyboard</b><br><sub>Shipped engine, fictional noisy taps, 1.5×</sub></td>
 </tr>
 </table>
 
@@ -63,17 +63,20 @@ For many people with tremor, weak grip or reduced fine motor control, a tap look
 ## How it works
 
 ```mermaid
-flowchart LR
-    T["👆 Touch<br/>x, y, down/up time,<br/>slide, overlap"] --> F
-    subgraph Phone["Runs on the phone"]
-        direction LR
-        F["Touch layer<br/>repeat filter · cross-key<br/>grouping · personal key map"] --> J["Joint decoder<br/>beam search over key<br/>readings + 27k-word lexicon"]
-        J --> S["Sentence & paragraph<br/>draft ledger · alternate<br/>readings · echo clues"]
-        S --> N["Neural rescoring<br/>Transformer + GRUs<br/>(bundled, under 2 MB)"]
-        N --> G["Safety gate<br/>margin checks · private fields<br/>· Undo for every edit"]
-    end
-    G --> E["✍️ Text field"]
-    Q["Optional Qwen 2.5 0.5B<br/>via llama.cpp"] -. "ranks 2–5 candidates" .-> S
+flowchart TB
+    T["👆 Each touch: position, press time, slide, gap, overlap"] --> F
+    F["<b>1 · Touch layer</b><br/>repeat filter · neighbour-key grouping · personal key map"] --> J
+    J["<b>2 · Joint decoder</b><br/>beam search over possible key readings + 27k-word lexicon"] --> S
+    S["<b>3 · Sentence & paragraph memory</b><br/>draft ledger · alternate readings · later-line clues"] --> N
+    N["<b>4 · Bundled neural models</b><br/>aligned Transformer + GRU specialists, under 2 MB"] --> G
+    G["<b>6 · Safety gate</b><br/>margin checks · literal private fields · Undo for every edit"] --> E["✍️ Text in any app"]
+    Q["<b>5 · Optional Qwen 2.5 0.5B</b><br/>llama.cpp, on device"] -. "ranks 2–5 candidates" .-> S
+    classDef core fill:#FFF3C4,stroke:#141416,color:#141416
+    classDef opt fill:#FFE0EA,stroke:#575960,color:#141416,stroke-dasharray:4 3
+    classDef io fill:#D6F0FF,stroke:#141416,color:#141416
+    class F,J,S,N,G core
+    class Q opt
+    class T,E io
 ```
 
 **1. Touch layer.** The IME records each contact's normalised position, press duration, slide distance, gap to the previous tap and whether two fingers overlapped. A repeat filter compares consecutive same-key contacts against your measured timing and keeps likely doubles (it checks a prefix index, so "me" can still become "mee"). Taps that land across two neighbouring keys within about 95 ms are grouped into one intended press. If you calibrate, a personal key map fits the median offset of your taps, with per-key shrinkage toward that shared offset.
