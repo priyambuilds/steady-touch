@@ -26,12 +26,45 @@ abstract class KeypopActivity : Activity() {
     protected var introducing=false
     private var currentSetup:Boolean?=null
     private var lastSelection=false
+    /** The keyboard surface on the current page, padded for the navigation bar instead of the page. */
+    protected var dockedKeyboard:View?=null
     protected fun enterPage(){
         currentSetup=null
         backAction=null
+        dockedKeyboard=null
+    }
+    /** The IME's own look for in-app keyboards: rounded top, tool row, keys and colour under the navigation bar. */
+    protected fun keyboardSurface(board:Board,status:String=if(flag("private"))"Private mode" else "SteadyTouch on"):LinearLayout{
+        val style=silk
+        val surface=stack().apply{
+            background=round(style.base,35).apply{
+                val r=dp(35).toFloat()
+                cornerRadii=floatArrayOf(r,r,r,r,0f,0f,0f,0f)
+            }
+        }
+        val controls=stack(true).apply{pad(10,0)}
+        val size=dp(48)
+        controls.addView(silkButton(R.drawable.silk_squares_four_fill,"Keyboard settings",true){settings()},size,size)
+        controls.put(label(status,15,style.text).apply{
+            gravity=Gravity.CENTER
+            typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
+            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        },weight=1f)
+        controls.addView(silkButton(R.drawable.silk_arrows_out_line_vertical_bold,"Keyboard size"){keyboardSize()},size,size)
+        surface.put(controls,64)
+        surface.put(board)
+        dockedKeyboard=surface
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            val lightBars=android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if(Color.luminance(Color.parseColor(style.base))<.5f)0 else lightBars,lightBars)
+        }
+        window.decorView.post{window.decorView.requestApplyInsets()}
+        return surface
     }
     protected fun startFlow(){
-        if(flag("keypopStarted") || selected)home() else welcome()
+        // A launch with the extra intro=true replays onboarding without clearing saved data.
+        if(intent?.getBooleanExtra("intro",false)==true)welcome()
+        else if(flag("keypopStarted") || selected)home() else welcome()
     }
     protected fun refreshFlow(){
         if(currentSetup!=null && (selected||currentSetup!=enabled)) setup()
@@ -69,7 +102,7 @@ abstract class KeypopActivity : Activity() {
         )
         body.pad(0,0)
         body.put(wordmark(),54)
-        body.put(KeyArt(this,Illustration.HELLO),if(resources.configuration.screenHeightDp<720)210 else 265)
+        body.put(KeyArt(this,Illustration.REPAIR),if(resources.configuration.screenHeightDp<720)210 else 265)
         val sheet=stack().apply {
             background=round(white,36).apply{
                 val r=dp(36).toFloat()
@@ -77,11 +110,10 @@ abstract class KeypopActivity : Activity() {
             }
             pad(24,22)
             put(progressPills(0))
-            put(title("Say hello to\nsteadier typing.",41),top=22)
-            put(label("Try a message before setup. Extra taps are welcome. You can undo a correction or restore a missed letter.",17,dim),top=14)
-            put(action("Try the keyboard",true){practice()},58,top=20)
-            put(link("See an example"){walkthrough()})
-            put(link("Personalize first"){personalize()},50)
+            put(title("Shaky taps in.\nClear words out.",40),top=22)
+            put(label("SteadyTouch reads every tap, the whole sentence and the paragraph around it, and fixes your words as you type. Any change can be undone.",17,dim),top=14)
+            put(action("See it in action",true){showcase()},58,top=20)
+            put(link("Try it myself"){practice()})
             put(link("Skip to setup"){setup()})
         }
         body.put(sheet,top=8)
@@ -94,6 +126,63 @@ abstract class KeypopActivity : Activity() {
                 if(free>0)art.layoutParams=art.layoutParams.apply{height+=free}
             }
         }
+    }
+    protected fun showcase(index:Int=0){
+        val root=page()
+        val tour=introducing
+        backAction={if(index>0)showcase(index-1) else if(tour)welcome() else home()}
+        header("See it work",link("Skip"){if(tour)trust() else home()})
+        if(tour)body.put(progressPills(1),top=13)
+        val scene=demoScenes[index]
+        body.put(label(scene.eyebrow,13,dim,true),top=14)
+        body.put(title(scene.title,30),top=6)
+        body.put(label(scene.caption,16,dim),top=8)
+        val board=Board(this,editor=true){_,_->}.apply{
+            isEnabled=false
+            importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+        val demo=FlowDemo(this,scene){ch,down->board.showPress(ch,down)}.apply{arrive(18,80)}
+        body.put(demo,210,top=14)
+        // Give the pad whatever height is left above the keyboard on this screen.
+        (body.parent as View).addOnLayoutChangeListener{scroll,_,_,_,_,_,_,_,_->
+            val spare=scroll.height-body.height
+            val height=(demo.height+spare).coerceIn(dp(170),dp(320))
+            if(kotlin.math.abs(height-demo.height)>dp(2))scroll.post{
+                demo.layoutParams=demo.layoutParams.apply{this.height=height}
+            }
+        }
+        val last=index==demoScenes.lastIndex
+        val bar=stack(true).apply{pad(6,4)}
+        bar.put(action("Watch again"){demo.replay()},52,1f)
+        bar.put(action(if(last)"Continue" else "Next",true){
+            if(!last)showcase(index+1) else if(tour)trust() else home()
+        },52,1.25f)
+        root.put(bar)
+        root.put(keyboardSurface(board))
+    }
+    protected fun trust(){
+        val root=page()
+        backAction={showcase(demoScenes.lastIndex)}
+        header("Yours alone")
+        body.put(progressPills(1),top=13)
+        body.put(KeyArt(this,Illustration.SUN).apply{background=wash("#83D6FF","#D4F3FF",28);clipToOutline=true;arrive(30,40,.8f,520)},170,top=20)
+        body.put(title("Smart help that\nstays on your phone.",31),top=22)
+        fun row(res:Int,color:String,name:String,detail:String,delay:Long){
+            body.put(stack(true).apply{
+                pad(0,10)
+                addView(icon(res,color),dp(43),dp(43))
+                put(stack().apply{
+                    pad(13,0)
+                    put(label(name,17,ink,true))
+                    put(label(detail,15,dim),top=3)
+                },weight=1f)
+                arrive(16,delay)
+            },top=6)
+        }
+        row(R.drawable.silk_shield_check_regular,"#DDF6E6","Works offline","No account and no internet permission. Your typing never leaves the phone.",80)
+        row(R.drawable.silk_arrow_counter_clockwise_regular,yellow,"Every fix can be undone","Press Backspace right after a change, or restore a tap that was filtered.",160)
+        row(R.drawable.silk_keyboard_regular,pink,"Exact when it matters","Passwords and codes are typed exactly as you tap them.",240)
+        footer(root,"Try it myself",{practice()},"Skip to setup"){setup()}
     }
     private fun walkthrough(index:Int=0){
         val root=page()
@@ -162,7 +251,8 @@ abstract class KeypopActivity : Activity() {
             if(fit==null)"Learn where your taps land" else "Review or change your fit"){if(fit==null)personalize() else profile(fit)}
         if(lastSelection)body.menuItem(R.drawable.silk_keyboard_regular,yellow,"Try the keyboard","Write a paragraph"){messagePreview(true)}
         body.menuItem(R.drawable.silk_hand_tap_regular,sky,"Touch replay","Compare taps and corrections"){practice()}
-        body.menuItem(R.drawable.silk_waveform_bold,coral,"See an example","Replay sample taps offline"){walkthrough()}
+        body.menuItem(R.drawable.silk_waveform_bold,coral,"Watch how it works","Live sentence and paragraph repair"){showcase()}
+        body.menuItem(R.drawable.silk_waveform_bold,yellow,"See an example","Replay sample taps offline"){walkthrough()}
         body.menuItem(R.drawable.silk_arrows_out_line_vertical_bold,sky,"Keyboard size"){keyboardSize()}
         body.menuItem(R.drawable.silk_shield_check_regular,"#FFC394","Privacy & help"){settings()}
         body.menuItem(R.drawable.silk_chat_circle_dots_regular,coral,"Try in a message","Preview without sending"){messagePreview()}
@@ -255,7 +345,7 @@ abstract class KeypopActivity : Activity() {
         board.onMove=::move
         board.canRepeat={field.selectionStart>0}
         surface.put(choices,54)
-        surface.put(board)
+        surface.put(keyboardSurface(board))
         return surface
     }
     protected fun personalize(){
@@ -401,7 +491,7 @@ abstract class KeypopActivity : Activity() {
             }
             render()
         }
-        root.put(board)
+        root.put(keyboardSurface(board))
         fun show(i:Int){
             index=i
             val choice=if(i==0)current else draft

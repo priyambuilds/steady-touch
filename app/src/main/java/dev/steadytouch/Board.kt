@@ -305,6 +305,16 @@ class Board(ctx: Context, private val practice: Boolean = false,
             x>=it.left && x<it.right && y>=row.top && y<row.bottom
         }
     }
+    /** Scripted press for the onboarding demo. Only a disabled board plays it, so it never types. */
+    internal fun showPress(ch:Char,down:Boolean){
+        if(isEnabled)return
+        val code=when(ch){' '->"space";'\n'->"↵";'?','!'->".";else->ch.lowercaseChar().toString()}
+        val key=keys.entries.firstOrNull{it.value==code}?.key ?: return
+        val now=SystemClock.uptimeMillis()
+        if(down){key.press(DEMO,now,motionAllowed);bubble.down(DEMO,key,now,motionAllowed)}
+        else{key.releasePointer(DEMO,now);bubble.up(DEMO,now)}
+    }
+    private val DEMO=91
     override fun onInterceptTouchEvent(ev: MotionEvent) = true
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if(!isEnabled)return true

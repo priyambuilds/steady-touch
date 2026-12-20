@@ -4,7 +4,7 @@ SteadyTouch is an Android keyboard for people who struggle with repeated taps an
 
 ## Try it in one minute
 
-1. Install the evaluation APK on an ARM64 phone running Android 8 or newer. Open SteadyTouch and select **See an example**. On a returning installation, use the same link on Home.
+1. Install the evaluation APK on an ARM64 phone running Android 8 or newer. Open SteadyTouch and select **See it in action** for the animated tour. Its scenes are scripted. For results computed by the engine, open **Home → See an example**.
 2. Compare the simulated taps with the actual model output. **Next example** shows the effect of later context and a control with intentional doubles. The inputs are fictional. Results are computed on the phone using the standard fit.
 3. Choose **Try it myself** and type a fictional message. Try a quick extra tap, then a deliberate double in coffee. Compare the results. The practice pad works before enabling the input method.
 4. For system typing, use **Set up keyboard** and select SteadyTouch in Android. On Home choose **Try the keyboard** for an unsent draft. Try a single line break between related ideas. A blank line protects the previous paragraph. Tap Undo after a correction. Use Restore if a tap you meant to keep was filtered.

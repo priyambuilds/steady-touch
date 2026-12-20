@@ -1,5 +1,15 @@
 # Implementation evidence • 20 December 2026
 
+## Onboarding tour • scripted animation
+
+The welcome screen now uses the keycap hero in a new REPAIR mode: "hrllp" lands, and the slipped caps flip to "hello". **See it in action** opens three scenes: live sentence repair, paragraph memory and heavy-damage reconstruction. A **Yours alone** privacy screen then leads to practice. In each scene [FlowDemo.kt](../app/src/main/java/dev/steadytouch/FlowDemo.kt) types unsteady taps, including repeats and bursts, and plays them as presses on a real disabled `Board`, with no pause before a correction. Fixes land while the next word is being typed.
+
+The scenes are **scripted playback with fixed fictional text. They do not run the decoder.** The third scene shows open-ended reconstruction that the shipped engine cannot do reliably (see V40 below). The bundled-engine examples moved to Home → See an example. `scripts/judging-check.py` now walks the tour to Home before checking them. `am start -n dev.steadytouch/.MainActivity --ez intro true` replays onboarding without clearing data.
+
+Every in-app keyboard (Try typing, Touch replay, Personalize, comparison, lessons, the message and gesture pads, and the demo) now sits on one shared surface that copies the IME: rounded top, tool row, keys, and colour behind the navigation bar. The tool row opens Privacy & help and Keyboard size.
+
+Checked on the API 35 emulator: the debug build, every screen and the judging check passed. Engine tests passed 190 of 190 and app JVM tests 24 of 24. Lint found 0 errors and 118 warnings. Installed on the Motorola Edge 70 Fusion and launched into onboarding. The tour was not walked through on the phone, and the earlier version of these screens there clipped the arc and the keyboard. The release judging APK, built by `scripts/judging-apk.sh` with the new onboarding, has SHA-256 2667cf67545804c8305dc2747d60daaaa1f286b0e9f0f5b61ebfde8a6e465eda. It passed the signature, alignment, version, permission and model-hash checks and is non-debuggable. That APK was installed on a clean API 35 emulator and screen-recorded for the README media in [docs/media](media): the full tour, plus fictional off-centre taps injected over ADB into Try the keyboard on the selected SteadyTouch IME. In that recording the first and third lines came out as intended. The second kept "wil" for "will". Not yet checked: TalkBack, screens under 720 dp, and a dark navigation-bar handle on light keyboard themes.
+
 ## V40.1 • Submission prototype
 
 [Evaluation guide](28-submission.md). Android build 41 keeps the V40 typing path. A synthetic replay now computes all three onboarding examples with the packaged live decoder. Added an About page and credits. No saved user profile or optional Qwen weights are needed to run the examples.

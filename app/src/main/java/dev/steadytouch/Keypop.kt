@@ -62,7 +62,7 @@ internal fun LinearLayout.menuItem(res:Int,color:String,name:String,detail:Strin
 }
 internal fun Context.progressPills(step:Int)=stack(true).apply{
     val colors=listOf(yellow,coral,sky,pink,yellow)
-    listOf("Hello","Try","Touch","Setup","Ready").forEachIndexed{i,name->
+    listOf("Hello","Watch","Try","Setup","Ready").forEachIndexed{i,name->
         val current=step==i
         val pill=label(if(current)name else "",12,white,true).apply{
             gravity=Gravity.CENTER;includeFontPadding=false
@@ -78,7 +78,7 @@ internal fun Context.info(header:String,copy:String,color:String="#F4F5F8")=stac
     put(label(header,17,ink,true))
     put(label(copy,16,dim),top=6)
 }
-internal enum class Illustration { HELLO, TOUCH, SUN, SUCCESS, DOODLE }
+internal enum class Illustration { HELLO, REPAIR, TOUCH, SUN, SUCCESS, DOODLE }
 
 /** Original vector artwork, animated only on screen entry. */
 internal class KeyArt(ctx:Context,private val kind:Illustration):View(ctx){
@@ -102,7 +102,7 @@ internal class KeyArt(ctx:Context,private val kind:Illustration):View(ctx){
         if(!motionAllowed){time=1f;return}
         time=0f
         clock=ValueAnimator.ofFloat(0f,1f).apply{
-            duration=if(kind==Illustration.SUCCESS)1250 else 940
+            duration=when(kind){Illustration.SUCCESS->1250L;Illustration.REPAIR->2900L;else->940L}
             interpolator=LinearInterpolator()
             addUpdateListener{time=it.animatedValue as Float;invalidate()}
             start()
@@ -121,25 +121,41 @@ internal class KeyArt(ctx:Context,private val kind:Illustration):View(ctx){
         val progress=cap.getInterpolation(min(1f,time*1.28f))
         val black=0xff191820.toInt()
         when(kind){
-            Illustration.HELLO,Illustration.TOUCH->{
-                val word=if(kind==Illustration.HELLO)"hello" else "touch"
+            Illustration.HELLO,Illustration.REPAIR,Illustration.TOUCH->{
+                val word=if(kind==Illustration.TOUCH)"touch" else "hello"
+                // REPAIR lands two neighbouring-key slips, then flips each cap to the intended letter.
+                val repair=kind==Illustration.REPAIR
+                val entry=if(repair)min(1f,time*2900f/940f) else time
                 c.star(309f,154f,16f);c.star(60f,24f,10f)
                 c.dot(32f,168f,5f,Color.WHITE);c.dot(292f,35f,4f,Color.WHITE)
                 for(i in word.indices){
-                    val k=cap.getInterpolation(((time-i*.078f)/.68f).coerceIn(0f,1f))
+                    val k=cap.getInterpolation(((entry-i*.078f)/.68f).coerceIn(0f,1f))
+                    val slip=if(repair)when(i){1->'r';4->'p';else->null} else null
+                    val at=if(i==1).52f else .64f
+                    val turn=if(slip==null)1f else ((time-at)/.11f).coerceIn(0f,1f)
+                    val wrong=slip!=null && turn<.5f
+                    val wobble=if(slip!=null && time in .36f..at)sin((time-.36f)*90f)*5f else 0f
                     c.save()
                     c.translate(xs[i]+(1-k)*32,ys[i]-(1-k)*96)
-                    c.rotate(angles[i]+(1-k)*28)
+                    c.rotate(angles[i]+(1-k)*28+wobble)
                     c.scale(.58f+.42f*k,.58f+.42f*k)
+                    if(slip!=null && turn>0f && turn<1f){
+                        val flip=if(turn<.5f)1-turn*2 else cap.getInterpolation((turn-.5f)*2)
+                        c.scale(max(.04f,flip),1f)
+                    }
                     p.color=0x128c4832
                     for(j in 0..5)c.drawRoundRect(-41f-j, -26f,41f+j,51f+j,21f,21f,p)
-                    p.color=edges[i];c.drawRoundRect(-41f,-35f,41f,47f,20f,20f,p)
+                    p.color=if(wrong)0xffd9d7dd.toInt() else edges[i];c.drawRoundRect(-41f,-35f,41f,47f,20f,20f,p)
                     p.color=Color.WHITE;c.drawRoundRect(-41f,-42f,41f,40f,20f,20f,p)
-                    p.shader=capPaints[i]
-                    c.drawRoundRect(-41f,-40f,41f,40f,20f,20f,p);p.shader=null
-                    p.color=black;p.textSize=55f;p.typeface=medium
-                    c.drawText(word,i,i+1,0f,15f,p)
+                    if(!wrong){p.shader=capPaints[i]; c.drawRoundRect(-41f,-40f,41f,40f,20f,20f,p);p.shader=null}
+                    else{p.color=0xfff4f3f6.toInt();c.drawRoundRect(-41f,-40f,41f,40f,20f,20f,p)}
+                    p.color=if(wrong)0xffff6b55.toInt() else black;p.textSize=55f;p.typeface=medium
+                    if(wrong)c.drawText(slip.toString(),0f,15f,p) else c.drawText(word,i,i+1,0f,15f,p)
                     c.restore()
+                    if(slip!=null && turn>=1f && time-at-.11f<.2f){
+                        val burst=((time-at-.11f)/.2f).coerceIn(0f,1f)
+                        c.star(xs[i]+44f,ys[i]-40f-burst*14f,10f*(1-burst)+2f)
+                    }
                 }
             }
             Illustration.SUN,Illustration.DOODLE->{

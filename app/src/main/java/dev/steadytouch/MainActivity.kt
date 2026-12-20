@@ -55,7 +55,11 @@ class MainActivity : KeypopActivity() {
         val root = stack()
         root.setOnApplyWindowInsetsListener { view, w ->
             @Suppress("DEPRECATION")
-            view.setPadding(w.systemWindowInsetLeft,w.systemWindowInsetTop,w.systemWindowInsetRight,w.systemWindowInsetBottom)
+            val bottom=w.systemWindowInsetBottom
+            val dock=dockedKeyboard
+            @Suppress("DEPRECATION")
+            view.setPadding(w.systemWindowInsetLeft,w.systemWindowInsetTop,w.systemWindowInsetRight,if(dock!=null)0 else bottom)
+            dock?.setPadding(0,0,0,maxOf(dp(12),bottom))
             w
         }
         val scroll = ScrollView(this)
@@ -64,6 +68,10 @@ class MainActivity : KeypopActivity() {
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         setContentView(root)
         root.setBackgroundColor(Color.WHITE)
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            val lightBars=android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(lightBars,lightBars)
+        }
         if(title.isNotEmpty()){
             header(title)
             if(sub.isNotEmpty())body.put(label(sub,16,dim),top=16)
@@ -232,7 +240,7 @@ class MainActivity : KeypopActivity() {
         bar.put(play,54,1.5f)
         bar.put(finish,54,1.3f)
         root.put(bar)
-        root.put(board)
+        root.put(keyboardSurface(board))
         render()
     }
 
@@ -290,7 +298,7 @@ class MainActivity : KeypopActivity() {
             }
         }
         root.put(end,52)
-        root.put(board)
+        root.put(keyboardSurface(board))
     }
 
     private fun performance() {
@@ -522,7 +530,7 @@ class MainActivity : KeypopActivity() {
         val privateMode=flag("private")
         val root=page()
         header("Try typing",if(introducing)link("Skip"){setup()} else null)
-        if(introducing){body.put(progressPills(1),top=13);backAction={welcome()}}
+        if(introducing){body.put(progressPills(2),top=13);backAction={trust()}}
         body.put(label("When can we meet?",19).apply{background=round("#D9EFFF",21);pad(16)},top=18)
         val summary=PracticeStats()
         if(!privateMode) stats=summary
@@ -777,7 +785,7 @@ class MainActivity : KeypopActivity() {
         board.literal=privateMode
         if(!privateMode && flag("motion") && ProfileStore.current!=null) replayMotion=LiveMotion(this).also { it.enable(true) }
         board.posture={ replayMotion?.posture() ?: 0 }
-        root.put(board)
+        root.put(keyboardSurface(board))
     }
 
     override fun touchMap(p:Profile,returnTo:Trial?) {
@@ -1060,7 +1068,7 @@ class MainActivity : KeypopActivity() {
             }
             paint()
         }
-        root.put(board)
+        root.put(keyboardSurface(board))
         paint()
     }
 
@@ -1171,7 +1179,7 @@ class MainActivity : KeypopActivity() {
         }
         board.posture={ replayMotion?.posture() ?: 0 }
         board.literal=flag("private")
-        root.put(bar); root.put(board); render()
+        root.put(bar); root.put(keyboardSurface(board)); render()
     }
 
     private fun trialSummary(session:Trial) {
@@ -1302,7 +1310,7 @@ class MainActivity : KeypopActivity() {
         bar.put(action("Clear") { input.clear(); replay() },54,1f)
         bar.put(action("Back to results",true) { trialSummary(session) },54,1.5f)
         root.put(bar)
-        root.put(Board(this) { key,tap ->
+        root.put(keyboardSurface(Board(this) { key,tap ->
             when {
                 key=="⌫" -> { if(input.isNotEmpty()) input.removeAt(input.lastIndex); replay() }
                 input.size>=96 -> message("Clear to start a new sample.")
@@ -1314,7 +1322,7 @@ class MainActivity : KeypopActivity() {
                     draw()
                 }
             }
-        })
+        }))
         draw()
     }
 
@@ -1392,7 +1400,7 @@ class MainActivity : KeypopActivity() {
             }
         }
         root.put(cue)
-        root.put(board)
+        root.put(keyboardSurface(board))
         paint()
     }
 
@@ -1520,7 +1528,7 @@ class MainActivity : KeypopActivity() {
             play(0)
         },54,1.55f)
         board.posture={ replayMotion?.posture() ?: 0 }
-        root.put(bar); root.put(board)
+        root.put(bar); root.put(keyboardSurface(board))
     }
     private fun stopMotion() { motion?.stop(); motion=null }
     private fun movement() {

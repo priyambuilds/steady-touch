@@ -1,96 +1,172 @@
+<div align="center">
+
 # SteadyTouch
 
-An offline Android keyboard prototype for people who experience repeated contacts or neighboring-key mistakes. It can be tried before enabling the system keyboard. The prototype uses Latin QWERTY and supports literal input in sensitive fields.
+### Shaky taps in. Clear words out.
 
-[Product decisions](docs/01-product.md) · [Android and backend](docs/02-architecture.md) · [Model](docs/03-model.md) · [Privacy](docs/04-privacy.md) · [Validation](docs/05-validation.md) · [Build status](docs/06-status.md) · [Agent guide](AGENTS.md)
+An Android keyboard for people whose taps land twice, slip onto the next key or arrive in bursts.<br>
+It reads every touch and the sentence around it, and fixes text while you type. Everything runs on the phone.
 
-[V31–V40 implementation and measurements](docs/27-flow-results.md) · [Research and release criteria](docs/22-flow-roadmap.md)
+[![Download APK](https://img.shields.io/badge/Download-APK%2040.1-141416?style=for-the-badge&logo=android&logoColor=white)](https://github.com/priyambuilds/steady-touch/releases/latest)
+[![Watch demo](https://img.shields.io/badge/Watch-74s%20demo-FF8976?style=for-the-badge&logo=youtube&logoColor=white)](docs/media/steadytouch-demo.mp4)
 
-## V40.1 • iQOO Builders Cup prototype
+![Android 8+](https://img.shields.io/badge/Android-8%2B-97DAFF?style=flat-square)
+![Offline](https://img.shields.io/badge/works-offline-FFDE77?style=flat-square)
+![No internet permission](https://img.shields.io/badge/internet%20permission-none-FFB7D3?style=flat-square)
+![Kotlin](https://img.shields.io/badge/Kotlin-JVM%20engine-141416?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-214%20passing-97DAFF?style=flat-square)
 
-[Try the prototype and reproduce the build](docs/28-submission.md). On first launch choose **See an example** to run three synthetic contact streams through the bundled engine. No account, model import, microphone access or keyboard switch is required. Select **Try it myself** to use the practice pad.
+**Built for the iQOO Builders Cup**
 
-Use an ARM64 Android device running Android 8 or newer. With JDK 17 and Android SDK 35 installed, run the following from the repository root.
+<img src="docs/media/hero.gif" alt="SteadyTouch onboarding: unsteady taps on the keyboard are repaired into a clean sentence, then a clue on the second line fixes a word on the first" width="880">
 
-    scripts/stage.sh 41
-    scripts/check-package.sh 41
-    scripts/judging-apk.sh
+<sub>Onboarding tour, recorded on an API 35 emulator. ▶ <a href="docs/media/steadytouch-demo.mp4">Full 74-second demo (MP4)</a></sub>
 
-Android version code 41 identifies the 40.1 update. The last command builds a non-debuggable sideload APK using your local Android development certificate. This prototype is for evaluation only. See [known limitations](docs/06-status.md).
+</div>
 
-## V40 engine
+---
 
-See the [V27–V30 reconstruction guide](docs/21-v27-v30.md), [V22–V26 continuous writing guide](docs/20-v22-v26.md), [V14–V20 implementation and test guide](docs/18-v14-v20.md) and [device results](docs/06-status.md). The intermediate APKs in dist are local, cumulative snapshots. A version number alone cannot reproduce an earlier source tree.
+## The problem
 
-- **Privacy & help → Timed typing check → Try a paragraph** offers fictional longer trials. **Compare my touch profile** compares the same exercise contacts. **Advanced options** controls optional offline grammar review. The keyboard layout panel offers an optional double-space period.
-- Open **Keyboard size** to compare a layout or save presets. Hold Space to move the cursor. For arrow buttons, open **Keyboard tools → Edit text**.
-- **Privacy & help** controls the keypad switch, high contrast, optional tools, calibration feedback and private mode. **Advanced options** includes spelling, pause review, aim, repeats, gestures and motion. Reopen the field after changing settings.
-- In **Touch replay**, tap **Show changes → Replay my practice** for the last 40 practice states. Clear the pad to discard them. **Timed typing check** measures one fictional line at a time with the active system keyboard.
-- **More tools** includes explicit voice entry, handwriting and glide. Speech needs an installed offline recognizer and permission. The language panels insert literal characters. Translation uses a short phrase list.
+Phone keyboards assume a steady finger. They expect one clean tap per letter, near the middle of the key.
 
-V40 keeps multiple likely key landings in memory, uses the approved profile and adds bundled models for heavily damaged text. The system can revisit earlier words inside the current draft. Advanced options → Extra paragraph review controls the additional model and second pass. The existing physical and pause filters have separate controls. Severe errors remain frequent. See [measured limitations](docs/06-status.md) before using it outside practice.
+For many people with tremor, weak grip or reduced fine motor control, a tap looks different. It lands twice. It drags across two keys. It lands a key to the left because that hand always drifts left. The text that comes out (`hhwy cccnn wwe meeeet`) is hard for autocorrect to fix: autocorrect only sees letters, and here most of the letters are wrong.
 
-## Start typing
+**SteadyTouch starts from the touch, not the letter.** It knows where each finger landed, how long it stayed down, how far it slid and how soon the next tap came. A double tap 40 ms apart is not the same as a deliberate "ee". A press that lands between G and H is not a confident G. That evidence goes into the language models, so the keyboard can tell a slip from an intended letter.
 
-When SteadyTouch is selected, **Try the keyboard** opens a multiline draft with the full Android keyboard. A single line break retains context. A blank line separates paragraphs. See [V21 scope and checks](docs/19-paragraph.md). Before setup use **Touch replay**. The same [joint typing engine](docs/16-joint-decoding.md) powers the practice pad and the Android keyboard. Restore reverses a grouped tap. Spelling updates while typing. Pause briefly for an automatic sentence check. Press Backspace immediately to undo a correction. See the [test record](docs/06-status.md) for limitations.
+## Not another autocorrect
 
-## Optional personal touch
+| | Typical autocorrect | SteadyTouch |
+|---|---|---|
+| Input it reads | Finished letters | Every contact: position, duration, slide, gap, overlap |
+| Repeated taps | Spells them as letters | Filters accidental repeats and keeps real doubles like "meet" |
+| Scope | The current word | The current word, the sentence, and earlier lines of the draft |
+| When it fixes | When you press Space | As the next keys land, plus a review when you pause |
+| Your hand | One model for everyone | An optional 2-minute calibration learns where *your* taps land |
+| Privacy | Often cloud-assisted | Fully offline. The APK requests no internet permission |
+| Mistakes | Hard to reverse | Every fix can be undone with Backspace. Password fields stay literal |
 
-Choose **Learn my touch** for a three- or four-line fit, three independent checks and a dictionary-free typing preview. Apply a qualifying map to the regular keyboard only if you want to replace your existing profile. See the [V4 guide](docs/10-personal-touch.md).
+## See it
 
-## Experimental decoder
+<img src="docs/media/screens.png" alt="Four SteadyTouch screens: welcome, live sentence repair, paragraph memory and the real keyboard" width="100%">
 
-In debug builds open Developer tools → Engine Lab to compare raw taps, V2 and V3.2 without enabling the keyboard. Results also include V3.1, the original V3 and five single-change comparisons. Home clears the run. These are historical comparisons. Use Try the keyboard for the active decoder. See the [V3 workflow](docs/09-v3-workflow.md) and [paired synthetic results](experiments/v3/paired-results.csv).
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/media/tour-sentence.gif" width="240" alt="Sentence repair scene"><br><b>Sentence repair</b><br><sub>Repeats and slips cleaned up mid-word</sub></td>
+<td align="center" width="33%"><img src="docs/media/tour-paragraph.gif" width="240" alt="Paragraph memory scene"><br><b>Paragraph memory</b><br><sub>A later line repairs an earlier word</sub></td>
+<td align="center" width="33%"><img src="docs/media/keyboard-live.gif" width="240" alt="Real keyboard typing noisy taps"><br><b>The real keyboard</b><br><sub>Shipped engine, fictional noisy taps, 1.5×</sub></td>
+</tr>
+</table>
 
-## Demonstration build
+> The first two clips come from the onboarding tour. Its scenes are scripted animations that play on the real keyboard view, showing the experience we are building toward. The third clip is the shipped keyboard and engine decoding taps injected over ADB. See [what ships today](#what-ships-today-and-what-is-next).
 
-[Live demo guide](docs/07-demo.md) · [Local Qwen installation and native build](docs/08-local-model.md)
+## How it works
 
-Use Touch replay on the home screen for live and slow-motion comparisons. Developer tools are hidden in the judging APK. The current APK bundles the ARM64 native library. The small contact models are bundled. Optional Qwen weights are separate. Without the optional model the dictionary still works offline. Settings & privacy includes My quick phrases. Motion and explicit learning remain opt-in.
+```mermaid
+flowchart LR
+    T["👆 Touch<br/>x, y, down/up time,<br/>slide, overlap"] --> F
+    subgraph Phone["Runs on the phone"]
+        direction LR
+        F["Touch layer<br/>repeat filter · cross-key<br/>grouping · personal key map"] --> J["Joint decoder<br/>beam search over key<br/>readings + 27k-word lexicon"]
+        J --> S["Sentence & paragraph<br/>draft ledger · alternate<br/>readings · echo clues"]
+        S --> N["Neural rescoring<br/>Transformer + GRUs<br/>(bundled, under 2 MB)"]
+        N --> G["Safety gate<br/>margin checks · private fields<br/>· Undo for every edit"]
+    end
+    G --> E["✍️ Text field"]
+    Q["Optional Qwen 2.5 0.5B<br/>via llama.cpp"] -. "ranks 2–5 candidates" .-> S
+```
 
-## Build
+**1. Touch layer.** The IME records each contact's normalised position, press duration, slide distance, gap to the previous tap and whether two fingers overlapped. A repeat filter compares consecutive same-key contacts against your measured timing and keeps likely doubles (it checks a prefix index, so "me" can still become "mee"). Taps that land across two neighbouring keys within about 95 ms are grouped into one intended press. If you calibrate, a personal key map fits the median offset of your taps, with per-key shrinkage toward that shared offset.
 
-Set ANDROID_HOME to an SDK with platform 35, platform-tools and build-tools 35.0.0. Use JDK 17. Open this folder as a Gradle project or run the wrapper. Gradle resolves pinned plugins and testing libraries on first use.
+**2. Joint decoder.** Rather than committing to one letter per tap, the decoder keeps several readings of each contact (the literal key, its neighbours, "this was an extra tap", "a double letter was missed"). A beam search scores them against a 27,476-word offline dictionary with spatial cost, word frequency and a character bigram prior. The word only gets fixed when the evidence settles.
 
-    ./gradlew :engine:test :app:assembleDebug :app:lintDebug
+**3. Sentence and paragraph memory.** A draft ledger keeps contact groups, alternate readings and span history for the current draft, up to 1,024 characters across 96 spans. When a later word or line makes an earlier reading more likely, the keyboard can revise the earlier word inside its own composition. A pause review coalesces requests, checks that nothing changed underneath it, and keeps up to three undo steps.
 
-The debug APK is generated under app/build/outputs/apk/debug/. To open the existing local AVD after the headless test run has stopped, use the following commands in separate terminals.
+**4. Bundled neural models.** These ship inside the APK and run on the JVM:
 
-    "$ANDROID_HOME/emulator/emulator" -avd SteadyTouch_API35 -port 5580 -no-snapshot
+| Model | Size | Job |
+|---|---:|---|
+| `flow33.bin`: aligned Transformer, 2 attention blocks, 3 heads | 168 KB | For each contact, predicts the intended letter, space or deletion, plus an extra-emission head |
+| `all-v30.bin`, `drift-v29.bin`, `sequence-v9.bin`, `context-gru.bin`: GRUs | 80 KB each | Specialists for severe displacement, drifting direction, sequence repair and sentence context |
+| `context-en.bin`: English word statistics | 1.5 MB | Unigram, pair and triple counts used to judge which reading fits the sentence |
 
-    adb -s emulator-5580 wait-for-device
-    adb -s emulator-5580 install -r app/build/outputs/apk/debug/app-debug.apk
-    adb -s emulator-5580 shell am start -n dev.steadytouch/.MainActivity
+The models and statistics were built from the public CC0 Tatoeba English export, with synthetic corruption (shifts, rebounds, omissions, repeated and missing spaces, changing displacement). No user data was used. The training scripts are in [`experiments/`](experiments).
 
-## Test the touch filter
+**5. Optional local LLM.** Advanced users can import Qwen 2.5 0.5B (GGUF, about 490 MB) into the app's private storage. It runs on the phone through llama.cpp (`libsteady.so`, ARM64) and only *ranks* 2–5 candidates the decoder already produced, plus a few agreement fixes ("they is" → "they are"). It is not bundled and never downloaded automatically. See the [local model guide](docs/08-local-model.md).
 
-Open **Test my typing**. Copy seven samples without correcting mistakes. Tap Next after each one and See results at the end. The first four fit a temporary profile. Only the last three count toward the comparison. Fewer edits is better. The old filter uses the same taps as the updated engine. The optional Apply action replaces the previous profile only after an improvement. See [validation](docs/05-validation.md) for live monitoring and separate scripted checks. The V13 pause review runs on Try the keyboard and the regular IME. Developer comparison screens score synchronous passes only.
+**6. Safety gate.** Every automatic change needs enough margin over the runner-up. It only edits text the keyboard itself typed, and Backspace right after a change undoes it. Password, number and other sensitive fields get literal input. When the intent is unclear, SteadyTouch keeps what you tapped.
 
-## First use
+## Measured on a real phone
 
-1. Open **Touch replay** and type fictional examples. Compare Your taps with With SteadyTouch. Try owrld and watch for world before Space. Try the worl is here. open the atlas to exercise earlier-word recovery.
-2. For optional personalization, choose Learn my touch. Copy each line and finish the three checks. Review the results before applying the new profile.
-3. Enable and choose SteadyTouch to type in other apps. Only select keyboards you trust. Switch opens Android’s picker. Use Private for codes in unmarked text fields.
-4. Settings & privacy includes advanced options and profile deletion. Replace the synthetic emulator profile before personal testing.
+Measured on a Motorola Edge 70 Fusion (Android 17) with the real SteadyTouch IME, typing fictional three-line paragraphs injected over ADB:
 
-The offline dictionary contains 27,476 entries derived from [wordfreq 3.1.1](https://github.com/rspeer/wordfreq) under CC BY-SA 4.0. See the header of [english.txt](app/src/main/assets/english.txt) for changes and source notices. The separate phrase list is small and hand-written.
+- **Live decoder latency:** p95 of 5.8–6.3 ms per contact. Pause review work peaked at 122 ms, off the touch path.
+- **Consistent drift:** a paragraph where every tap landed one key to the right went from 57 character errors to 5. The first two lines came out exact.
+- **Clue reaching back:** the keyboard kept an ambiguous word literal for two lines, fixed it when a third-line clue arrived, and restored the original on Backspace.
+- **Clean typing stays clean:** a control paragraph with seven rapid intentional repeats came through unchanged.
+- **Tests:** 190 engine tests and 24 Android JVM tests pass. Lint reports 0 errors. CI rebuilds and verifies the package on every push.
 
-## Adaptive prediction
+Heavily scrambled text is still hard. With mixed burst and random displacement, about half the errors remain. Full numbers and failure notes are in the [status log](docs/06-status.md) and the [V31–V40 results](docs/27-flow-results.md).
 
-Under **Settings & privacy → Advanced options**, both new switches are off by default.
+## What ships today and what is next
 
-- **Learn from feedback** updates the local profile after eligible physical Undo or Restore actions. Tapping the next key without a decision teaches nothing. Turning learning off uses the original calibration. Forget feedback erases only learned changes.
-- **Motion guard (beta)** checks recent phone rotation and acceleration while the calibrated keyboard is active in eligible fields. Strong movement temporarily makes input literal. Compare typing errors can replay the same practice taps with the guard enabled and disabled. Movement can come from handling the phone or riding in a vehicle.
-- When testing, try a deliberate boundary tap, select Undo and try again. Check the feedback count in settings. Enter only fictional text. See [model and evidence](docs/03-model.md).
+| Shipped in 40.1 | Shown in the onboarding tour, in progress |
+|---|---|
+| System keyboard (IME) with the touch layer, joint decoder and bundled models | Open-ended reconstruction of almost unreadable sentences (tour scene 3) |
+| Repeat filtering, neighbour-key grouping, optional personal calibration | Rewriting a whole paragraph on every keystroke |
+| Earlier-word repair from later context in the current draft | Learned multilingual correction (Romanized Hindi is detected but not rewritten) |
+| Pause review with multi-step Undo | Validation with participants, iQOO power and thermal measurements |
+| Practice pad, Touch replay, offline examples, size presets, private mode | Production signing and Play Store release |
 
-## Emulator fixture
+The onboarding tour is a scripted animation with fixed, fictional text. **Home → See an example** runs three synthetic tap streams through the bundled engine.
 
-The scripts target only the named API 35 Pixel 6 emulator at 1080 × 2400, default font and display settings, gesture navigation, standard key height. Use an isolated test AVD. On a fresh environment install the Android emulator and system-images;android-35;google_apis;arm64-v8a, then create SteadyTouch_API35 using the pixel_6 device definition. Python 3 with Pillow is needed only for the synthetic calibration helper.
+## Try it
 
-- Open the first highlighted calibration prompt and run python3 scripts/calibrate_emulator.py. This replaces the test profile by tapping 28 px left of each target. Tap Save & try it at the end.
-- Run python3 scripts/emulator_check.py to restart the app, select the IME and check outputs. It does not inspect real messages. The test fixture is sensitive to window geometry.
-- Run python3 scripts/cluster_check.py to compare alternating taps on a boundary with deliberate center taps and verify automatic mixed-error correction and Undo.
-- Run python3 scripts/adaptive_check.py on the synthetic fixture with zero feedback, both switches off and the virtual gyro at rest. It temporarily enables learning and motion, injects rotation, exercises feedback, then clears the synthetic updates.
-- See [evidence](docs/06-status.md) for actual observed results and unverified cases.
+1. Download **[SteadyTouch-40.1.apk](https://github.com/priyambuilds/steady-touch/releases/latest)** onto an ARM64 phone running Android 8 or newer, and allow installing from your browser or file manager.
+2. Open SteadyTouch and tap **See it in action** for the tour, or **Try it myself** for the practice pad. You don't need to switch keyboards for either.
+3. To type in other apps, follow **Setup** to turn on SteadyTouch and select it as your keyboard.
+4. Optional: **Personalize** runs the 2-minute calibration. **Privacy & help** has private mode, high contrast and advanced options.
 
-This is a development build. No clinical benefit has been established.
+This APK is signed with a development certificate for evaluation. Treat it as a prototype, use fictional text when testing, and see the [known limitations](docs/06-status.md).
+
+## Build from source
+
+Requirements: JDK 17, Android SDK platform 35 and build-tools 35.0.0, with `ANDROID_HOME` set.
+
+```bash
+./gradlew :engine:test :app:testDebugUnitTest :app:assembleDebug
+```
+
+```bash
+scripts/judging-apk.sh
+```
+
+The second command builds, tests, lints and signs the non-debuggable sideload APK into `dist/SteadyTouch/Submission/`, then verifies its permissions, alignment and model hash. Emulator checks and fixtures are described in the [validation guide](docs/05-validation.md) and [feature guide](docs/29-feature-guide.md).
+
+## Project layout
+
+```
+engine/        Pure Kotlin/JVM decoder: touch model, beam search, sentence and paragraph review, model inference
+app/           Android app and InputMethodService: keyboard UI, onboarding, practice, calibration, settings
+experiments/   Training and evaluation scripts for the bundled models (PyTorch, CPU)
+scripts/       Build, packaging and emulator/device verification
+docs/          Design, model, privacy, validation and status records
+```
+
+The engine has no Android imports, so the decoder can be tested on a laptop with `./gradlew :engine:test`.
+
+## Privacy
+
+- No account, no server, no analytics, and no `INTERNET` permission. The only permission requested is microphone access, and only when you choose voice entry.
+- Calibration stores aggregate geometry, encrypted on the device. Raw keystrokes and editor contents are never written to files or logs.
+- Sensitive fields get literal input, and private mode turns assistance off.
+
+More in the [privacy design](docs/04-privacy.md).
+
+## Docs
+
+[Product decisions](docs/01-product.md) · [Architecture](docs/02-architecture.md) · [Model](docs/03-model.md) · [Privacy](docs/04-privacy.md) · [Validation](docs/05-validation.md) · [Status and evidence](docs/06-status.md) · [Submission guide](docs/28-submission.md) · [Feature guide](docs/29-feature-guide.md) · [Roadmap](docs/22-flow-roadmap.md)
+
+---
+
+<sub>SteadyTouch is a research prototype. It does not diagnose any condition, and no clinical benefit has been established. The offline dictionary is derived from <a href="https://github.com/rspeer/wordfreq">wordfreq 3.1.1</a> (CC BY-SA 4.0). See <a href="app/src/main/assets/english.txt">english.txt</a> for notices.</sub>
